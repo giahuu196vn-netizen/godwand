@@ -9,6 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -80,7 +81,7 @@ public final class WandListener implements Listener {
     }
 
     @EventHandler public void onQuit(PlayerQuitEvent e) { cleanup(e.getPlayer()); }
-    @EventHandler public void onDeath(PlayerDeathEvent e) { cleanup(e.getPlayer()); }
+    @EventHandler public void onDeath(PlayerDeathEvent e) { cleanup(e.getEntity()); }
     @EventHandler public void onWorld(PlayerChangedWorldEvent e) { cleanup(e.getPlayer()); }
 
     @EventHandler

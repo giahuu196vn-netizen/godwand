@@ -39,7 +39,7 @@ public final class Protection {
         BlockBreakEvent e = new BlockBreakEvent(b, player);
         e.setDropItems(false);
         e.setExpToDrop(0);
-        b.getWorld().getServer().getPluginManager().callEvent(e);
+        org.bukkit.Bukkit.getPluginManager().callEvent(e);
         return !e.isCancelled();
     }
 }
