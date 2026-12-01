@@ -15,12 +15,14 @@ public final class GodWandPlugin extends JavaPlugin {
     private SkillManager skills;
     private WheelManager wheel;
     private PacketFx packetFx;
+    private dev.godwand.core.TerrainHistory history;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         settings = Settings.load(getConfig());
         wand = new WandItem(this);
+        history = new dev.godwand.core.TerrainHistory(this);
         skills = new SkillManager(this);
         wheel = new WheelManager(this);
         packetFx = PacketFx.create(this);
@@ -52,6 +54,7 @@ public final class GodWandPlugin extends JavaPlugin {
     public Settings settings() { return settings; }
     public WandItem wand() { return wand; }
     public SkillManager skills() { return skills; }
+    public dev.godwand.core.TerrainHistory history() { return history; }
     public WheelManager wheel() { return wheel; }
     public PacketFx packetFx() { return packetFx; }
 }

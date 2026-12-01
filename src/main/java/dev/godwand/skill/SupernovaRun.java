@@ -68,7 +68,7 @@ public final class SupernovaRun extends SkillRun {
         return switch (phase) {
             case CHARGE -> { charge(); yield false; }
             case BLAST -> { blast(); yield false; }
-            case WAIT -> phaseAge >= restoreDelay;
+            case WAIT -> phaseAge >= restoreWait(restoreDelay);
         };
     }
 

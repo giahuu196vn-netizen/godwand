@@ -59,6 +59,7 @@ public final class SkillManager {
         if (task != null) task.cancel();
         for (SkillRun r : new ArrayList<>(runs.values())) r.end(true);
         runs.clear();
-        if (plugin.settings().restoreOnDisable()) queue.flush();
+        queue.flush();                                              // áp dụng nốt mọi job đang chờ
+        if (plugin.settings().restoreOnDisable()) plugin.history().restoreEverything();
     }
 }

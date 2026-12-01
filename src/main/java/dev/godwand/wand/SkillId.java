@@ -9,7 +9,8 @@ public enum SkillId {
     EARTH_DRILL("earth_drill", "Earth Drill", "Mũi khoan khổng lồ", 0xFF8A3D),
     SINGULARITY("singularity", "Singularity", "Điểm kỳ dị hút vạn vật", 0x9D7BFF),
     SUPERNOVA("supernova", "Supernova", "Hố đen & siêu vụ nổ", 0xFF4FB8),
-    I_AM_ATOMIC("i_am_atomic", "I am Atomic", "Kỹ năng tối thượng", 0xC04CFF);
+    I_AM_ATOMIC("i_am_atomic", "I am Atomic", "Kỹ năng tối thượng", 0xC04CFF),
+    TERRA_RESTORE("terra_restore", "Restoration", "Phục hồi địa hình đã bị phá", 0x7CFF9E);
 
     private final String key, display, description;
     private final TextColor color;

@@ -23,7 +23,7 @@ public final class GodWandCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender s, Command cmd, String label, String[] a) {
-        if (a.length == 0) { say(s, "/godwand <give [player]|reload|cast <skill>|cancel|stats|cleanup|selftest>", NamedTextColor.YELLOW); return true; }
+        if (a.length == 0) { say(s, "/godwand <give [player]|reload|cast <skill>|cancel|stats|cleanup|selftest|restore|history>", NamedTextColor.YELLOW); return true; }
         switch (a[0].toLowerCase(Locale.ROOT)) {
             case "give" -> {
                 Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : (s instanceof Player p ? p : null);
@@ -46,6 +46,7 @@ public final class GodWandCommand implements CommandExecutor, TabCompleter {
                 say(s, "Kỹ năng đang chạy: " + plugin.skills().activeCount() + " | Display: " + dev.godwand.core.Scope.total()
                         + " | Job block chờ: " + plugin.skills().queue().pending()
                         + " | Block đang khoá: " + dev.godwand.core.TerrainEditor.lockedTotal()
+                        + " | Lịch sử bạn: " + (s instanceof Player pp ? plugin.history().size(pp.getUniqueId()) : 0)
                         + " | mspt: " + String.format("%.1f", Bukkit.getAverageTickTime()) + " | PacketFx: " + plugin.packetFx().name(), NamedTextColor.AQUA);
             }
             case "cleanup" -> {
@@ -54,6 +55,15 @@ public final class GodWandCommand implements CommandExecutor, TabCompleter {
                     for (var d : w.getEntitiesByClass(org.bukkit.entity.Display.class))
                         if (d.getScoreboardTags().contains(dev.godwand.core.Fx.TAG)) { d.remove(); n++; }
                 say(s, "Đã xoá " + n + " Display của God Wand (không đụng tới block; dùng /godwand cancel để khôi phục).", NamedTextColor.GREEN);
+            }
+            case "restore" -> {
+                if (!(s instanceof Player p)) { say(s, "Chỉ người chơi.", NamedTextColor.RED); return true; }
+                int n = plugin.history().restoreAllQueued(p.getUniqueId(), p.getWorld());
+                say(s, "Đưa " + n + " block vào hàng đợi khôi phục (tức thì, không hiệu ứng).", NamedTextColor.GREEN);
+            }
+            case "history" -> {
+                if (!(s instanceof Player p)) { say(s, "Chỉ người chơi.", NamedTextColor.RED); return true; }
+                say(s, "Lịch sử địa hình của bạn: " + plugin.history().size(p.getUniqueId()) + " block (dùng chiêu Restoration để dựng lại).", NamedTextColor.AQUA);
             }
             case "selftest" -> {
                 if (!(s instanceof Player p)) { say(s, "Chỉ người chơi.", NamedTextColor.RED); return true; }
@@ -67,7 +77,7 @@ public final class GodWandCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender s, Command cmd, String label, String[] a) {
         List<String> out = new ArrayList<>();
-        if (a.length == 1) out.addAll(List.of("give", "reload", "cast", "cancel", "stats", "cleanup", "selftest"));
+        if (a.length == 1) out.addAll(List.of("give", "reload", "cast", "cancel", "stats", "cleanup", "selftest", "restore", "history"));
         else if (a.length == 2 && a[0].equalsIgnoreCase("cast")) Arrays.stream(SkillId.values()).forEach(k -> out.add(k.key()));
         else if (a.length == 2 && a[0].equalsIgnoreCase("give")) Bukkit.getOnlinePlayers().forEach(p -> out.add(p.getName()));
         String pre = a[a.length - 1].toLowerCase(Locale.ROOT);

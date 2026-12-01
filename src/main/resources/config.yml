@@ -3,13 +3,15 @@
 # ==================================================================
 settings:
   # Giới hạn cứng số block đổi/tick cho TOÀN server (mọi kỹ năng chia sẻ hàng đợi)
-  max-blocks-per-tick: 500
-  max-displays-per-run: 620      # số Display tối đa của 1 lần dùng kỹ năng
-  max-displays-total: 2200       # số Display tối đa toàn plugin
+  max-blocks-per-tick: 800
+  max-displays-per-run: 800      # số Display tối đa của 1 lần dùng kỹ năng
+  max-displays-total: 2800       # số Display tối đa toàn plugin
   protection-mode: chunk         # off | chunk (nhanh) | block (gọi BlockBreakEvent cho từng block - chậm)
   allowed-worlds: []             # rỗng = mọi world
   affect-players: false          # kỹ năng có gây sát thương/hút người chơi khác không
-  restore-on-disable: true       # tắt plugin -> khôi phục ngay mọi block đã đổi
+  restore-on-disable: true       # tắt plugin -> khôi phục ngay mọi block còn trong lịch sử
+  damage-multiplier: 1.0         # nhân sát thương của TẤT CẢ kỹ năng (chỉnh nhanh độ mạnh)
+  history-max-blocks: 250000     # tối đa số block lưu để chiêu Restoration dựng lại (mỗi người/world)
   blacklist-materials: [BEDROCK, BARRIER, END_PORTAL_FRAME, END_PORTAL, NETHER_PORTAL, COMMAND_BLOCK, CHAIN_COMMAND_BLOCK, REPEATING_COMMAND_BLOCK, STRUCTURE_BLOCK, JIGSAW, SPAWNER, REINFORCED_DEEPSLATE]
 
 wand:
@@ -37,64 +39,65 @@ packet-fx:
   fov: true
 
 skills:
+  # auto-restore: false (mặc định) = địa hình bị phá được LƯU, chỉ dựng lại khi dùng chiêu Restoration.
   spatial_path:
     enabled: true
     cooldown-seconds: 3
     terrain-damage: true
-    restore-terrain: true
-    duration-ticks: 240          # tối đa thời gian bật
-    max-distance: 140            # hoặc tối đa quãng đường (block)
-    step-distance: 1.0           # mỗi lần di chuyển >= bước này thì mở đường tiếp
-    reach: 7                     # đào trước mặt tối đa bao nhiêu block
-    half-width: 1                # bề ngang = 2*half-width+1
+    auto-restore: false
+    duration-ticks: 240
+    max-distance: 140
+    step-distance: 1.0
+    reach: 8
+    half-width: 1
     height: 3
-    bridge-length: 6
+    bridge-length: 7
     bridge-material: LIGHT_BLUE_STAINED_GLASS
-    restore-delay-ticks: 100
+    damage: 12                   # sát thương gió phía trước mặt (mỗi 0,5s)
+    restore-delay-ticks: 200     # chỉ dùng khi auto-restore: true (chỉ lấp khi bạn đã đi xa >= 9 block)
     fling-blocks: true
     max-flung-per-tick: 5
   stone_cannon:
     enabled: true
-    cooldown-seconds: 6
+    cooldown-seconds: 8
     terrain-damage: true
-    restore-terrain: true
-    gather-ticks: 16
-    gather-blocks: 14
-    speed: 2.4                   # block/tick
-    range: 90
-    pierce-radius: 1.6
-    pierce-blocks: 700           # tổng block có thể xuyên trước khi nổ
-    max-hardness: 20.0           # gặp block cứng hơn (vd obsidian=50) -> nổ
-    damage: 16
-    crater-radius: 5.0
-    crater-damage: 14
+    auto-restore: false
+    hover: true                  # lơ lửng khi gồng (LEVITATION biên độ 255 giữ nguyên độ cao)
+    max-hold-ticks: 170          # tự bắn nếu gồng quá lâu
+    max-hardness: 20.0
+    range: 120
     restore-delay-ticks: 200
+    levels:                      # chuột phải khi đạt cấp mong muốn để bắn; gồng càng lâu cấp càng cao
+      1: {charge-ticks: 25,  gather-blocks: 14, size: 1.9, speed: 2.4, pierce-radius: 1.6, pierce-blocks: 700,  damage: 60,  crater-radius: 5,  crater-damage: 50}
+      2: {charge-ticks: 60,  gather-blocks: 32, size: 3.4, speed: 2.8, pierce-radius: 2.6, pierce-blocks: 1800, damage: 140, crater-radius: 9,  crater-damage: 120}
+      3: {charge-ticks: 100, gather-blocks: 60, size: 5.4, speed: 3.2, pierce-radius: 4.0, pierce-blocks: 4000, damage: 320, crater-radius: 15, crater-damage: 280}
   earth_drill:
     enabled: true
-    cooldown-seconds: 20
+    cooldown-seconds: 25
     terrain-damage: true
-    restore-terrain: true
-    range: 50
-    gather-radius: 10
-    gather-count: 220
-    lift-height: 24
+    auto-restore: false
+    range: 60
+    gather-radius: 16
+    gather-count: 420
+    block-scale: 1.7             # độ to của mỗi khối trong mũi khoan
+    lift-height: 36
     lift-ticks: 40
     spin-ticks: 20
     dive-ticks: 9
-    drill-radius: 5.0
-    drill-length: 14.0
-    turns: 4.0
-    shaft-radius: 6
-    shaft-depth: 18
-    damage: 30
-    damage-radius: 10
+    drill-radius: 9.0
+    drill-length: 26.0
+    turns: 5.0
+    shaft-radius: 11
+    shaft-depth: 30
+    damage: 150
+    damage-radius: 18
     spiral-materials: [NETHERRACK, BLACKSTONE, MAGMA_BLOCK, BASALT, CRIMSON_NYLIUM]
     restore-delay-ticks: 600
   singularity:
     enabled: true
     cooldown-seconds: 25
     terrain-damage: true
-    restore-terrain: true
+    auto-restore: false
     range: 35
     core-height: 10
     duration-ticks: 140
@@ -102,16 +105,16 @@ skills:
     blocks-per-tick: 6
     max-flying: 230
     entity-pull: 0.16
-    damage-per-second: 4
-    collapse-damage: 14
+    damage-per-second: 20
+    collapse-damage: 120
     restore-delay-ticks: 20
   supernova:
     enabled: true
     cooldown-seconds: 60
     terrain-damage: true
-    restore-terrain: true
-    charge-ticks: 140            # ~7 giây
-    min-release-fraction: 0.35   # chuột phải lần 2 để nổ sớm khi đã đạt >= tỉ lệ này
+    auto-restore: false
+    charge-ticks: 140
+    min-release-fraction: 0.35
     cast-distance: 16
     height: 16
     core-size: 5.0
@@ -128,23 +131,30 @@ skills:
     enabled: true
     cooldown-seconds: 120
     terrain-damage: true
-    restore-terrain: true
+    auto-restore: false
     cast-ticks: 90
-    require-release: true        # chờ chuột phải để thả (nếu false sẽ tự bắn)
+    require-release: true
     hold-max-ticks: 140
     climax-ticks: 40
     aftermath-ticks: 140
     freeze-player: true
-    ring-radius: 8.0
+    ring-radius: 9.0
     ground-ray-count: 28
-    ground-ray-length: 42
-    sky-ray-count: 16
+    ground-ray-length: 46
+    sky-ray-count: 12
     sky-height: 90
-    column-radius: 2.0
-    beam-radius-max: 9.0
-    crater-radius: 30
-    crater-depth: 14
-    damage: 100
-    damage-radius: 55
-    web-rings: [10, 20, 30, 40]
+    column-radius: 2.2
+    beam-radius-max: 11.0
+    orbit-radius: 14
+    orbit-height: 24
+    crater-radius: 36
+    crater-depth: 16
+    damage: 600
+    damage-radius: 80
+    web-rings: [10, 20, 30, 40, 50]
     restore-delay-ticks: 400
+  terra_restore:
+    enabled: true
+    cooldown-seconds: 3
+    radius: 250                  # chỉ dựng lại phần nằm trong bán kính quanh bạn
+    speed: 3.0                   # tốc độ sóng phục hồi (block/tick, tăng dần)

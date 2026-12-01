@@ -20,14 +20,15 @@ import java.util.*;
 public final class EarthDrillRun extends SkillRun {
     private enum Phase { LIFT, SPIN, DIVE, AFTER, WAIT }
 
-    private final double range = d("range", 50), gatherR = d("gather-radius", 10);
-    private final int gatherCount = i("gather-count", 220);
-    private final double liftH = d("lift-height", 24);
+    private final double range = d("range", 60), gatherR = d("gather-radius", 16);
+    private final int gatherCount = i("gather-count", 420);
+    private final double liftH = d("lift-height", 36);
     private final int liftTicks = i("lift-ticks", 40), spinTicks = i("spin-ticks", 20), diveTicks = i("dive-ticks", 9);
-    private final double drillR = d("drill-radius", 5.0), drillLen = d("drill-length", 14.0), turns = d("turns", 4.0);
-    private final int shaftR = i("shaft-radius", 6), shaftDepth = i("shaft-depth", 18);
-    private final double damage = d("damage", 30), damageR = d("damage-radius", 10);
+    private final double drillR = d("drill-radius", 9.0), drillLen = d("drill-length", 26.0), turns = d("turns", 5.0);
+    private final int shaftR = i("shaft-radius", 11), shaftDepth = i("shaft-depth", 30);
+    private final double damage = d("damage", 150), damageR = d("damage-radius", 18);
     private final int restoreDelay = i("restore-delay-ticks", 600);
+    private final double blockScale = d("block-scale", 1.7);
     private final List<BlockData> spiral = new ArrayList<>();
 
     private final Location ground;     // tâm trên mặt đất (block cao nhất + 1)
@@ -65,7 +66,7 @@ public final class EarthDrillRun extends SkillRun {
         }
         total = Math.max(1, picks.size());
         terrain.carve(picks, rem -> {
-            Piece pc = swarm.spawn(rem.block().getLocation().add(.5, .5, .5), rem.data(), (float) Util.rnd(0.8, 1.25));
+            Piece pc = swarm.spawn(rem.block().getLocation().add(.5, .5, .5), rem.data(), (float) (Util.rnd(0.8, 1.25) * blockScale));
             if (pc != null) drill.add(pc);
         });
         sound(ground, Sound.ENTITY_WARDEN_EMERGE, 1.5f, 0.6f);
@@ -145,7 +146,7 @@ public final class EarthDrillRun extends SkillRun {
                 if (phaseAge >= diveTicks) impact();
             }
             case AFTER -> { if (phaseAge >= 30) { phase = Phase.WAIT; phaseAge = 0; } }
-            case WAIT -> { return phaseAge >= restoreDelay; }
+            case WAIT -> { return phaseAge >= restoreWait(restoreDelay); }
         }
         return false;
     }
@@ -193,7 +194,12 @@ public final class EarthDrillRun extends SkillRun {
         terrain.carve(carve, null);
         terrain.place(coat, bl -> spiral.get(pattern.getOrDefault(bl.getBlockKey(), 0)));
 
-        damageArea(ground, damageR, damage, 2.4, true);
+        for (int k = 0; k < 10; k++) {
+            double a = k * Util.TAU / 10, rr = Util.rnd(shaftR, damageR);
+            Location g = ground.clone().add(Math.cos(a) * rr, 0.3, Math.sin(a) * rr);
+            Fx.bolt(ground.clone().add(0, 14, 0), g, 8, 2.0, Color.fromRGB(255, 160, 60), Color.WHITE);
+        }
+        damageArea(ground, damageR, damage, 2.8, true);
         world.spawnParticle(Particle.EXPLOSION_EMITTER, ground, 4, 2, .5, 2, 0, null, true);
         world.spawnParticle(Particle.LAVA, ground, 40, shaftR * .5, .5, shaftR * .5, 0, null, true);
         world.spawnParticle(Particle.CLOUD, ground, 80, shaftR * .6, .5, shaftR * .6, 0.25, null, true);

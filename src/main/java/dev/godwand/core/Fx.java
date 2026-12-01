@@ -61,6 +61,13 @@ public final class Fx {
         animate(d, centered(new Vector3f(sx, sy, sz), new Quaternionf()), interp);
     }
 
+    /** Hộp quay quanh trục Y (để dựng cột tròn từ nhiều lăng trụ xoay lệch nhau). */
+    public static void boxYaw(BlockDisplay d, Location c, float sx, float sy, float sz, float yaw, int interp) {
+        if (d == null || !d.isValid()) return;
+        d.teleport(c);
+        animate(d, centered(new Vector3f(sx, sy, sz), new Quaternionf().rotateY(yaw)), interp);
+    }
+
     private static Transformation beamTransform(Location a, Location b, float w) {
         Vector3f dir = new Vector3f((float) (b.getX() - a.getX()), (float) (b.getY() - a.getY()), (float) (b.getZ() - a.getZ()));
         float len = dir.length();

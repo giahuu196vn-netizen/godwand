@@ -6,8 +6,8 @@ from PIL import Image, ImageDraw
 
 OUT = os.path.join(os.path.dirname(__file__), "assets/godwand/textures")
 S, SS = 256, 4            # kích thước cuối / siêu mẫu
-N = 6
-COLORS = [(102,224,255),(201,179,138),(255,138,61),(157,123,255),(255,79,184),(192,76,255)]
+N = 7
+COLORS = [(102,224,255),(201,179,138),(255,138,61),(157,123,255),(255,79,184),(192,76,255),(124,255,158)]
 
 def pt(cx, cy, r, ang):   # ang: 0 = đỉnh, theo chiều kim đồng hồ
     return (cx + r*math.sin(ang), cy - r*math.cos(ang))
@@ -40,6 +40,10 @@ def icon(d, k, cx, cy, sz, col):
         for i in range(8):
             a = math.radians(45*i); d.line([pt(cx,cy,sz*.25,a), pt(cx,cy,sz*.85,a)], fill=c, width=int(sz*.14))
         d.ellipse([cx-sz*.22,cy-sz*.22,cx+sz*.22,cy+sz*.22], fill=c)
+    elif k == 6: # Restoration: mũi tên vòng + dấu cộng
+        d.arc([cx-sz*.7,cy-sz*.7,cx+sz*.7,cy+sz*.7], 40, 320, fill=c, width=int(sz*.15))
+        d.polygon([(cx+sz*.7*math.cos(math.radians(40))-sz*.35, cy+sz*.7*math.sin(math.radians(40))-sz*.2),(cx+sz*.7*math.cos(math.radians(40))+sz*.35, cy+sz*.7*math.sin(math.radians(40))-sz*.2),(cx+sz*.7*math.cos(math.radians(40)), cy+sz*.7*math.sin(math.radians(40))+sz*.3)], fill=c)
+        d.line([(cx-sz*.25,cy),(cx+sz*.25,cy)], fill=c, width=int(sz*.12)); d.line([(cx,cy-sz*.25),(cx,cy+sz*.25)], fill=c, width=int(sz*.12))
     else:        # I am Atomic: 3 quỹ đạo
         for i in range(3):
             ex = Image.new("RGBA", (int(sz*2.4),)*2, (0,0,0,0)); e = ImageDraw.Draw(ex); m = sz*1.2

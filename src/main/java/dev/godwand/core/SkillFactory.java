@@ -16,6 +16,7 @@ final class SkillFactory {
             case SINGULARITY -> new SingularityRun(plugin, p);
             case SUPERNOVA -> new SupernovaRun(plugin, p);
             case I_AM_ATOMIC -> new AtomicRun(plugin, p);
+            case TERRA_RESTORE -> new RestoreRun(plugin, p);
         };
     }
 }

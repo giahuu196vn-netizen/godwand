@@ -13,7 +13,8 @@ public record Settings(
         String protectionMode, Set<String> allowedWorlds, Set<Material> blacklist,
         boolean affectPlayers, boolean restoreOnDisable,
         boolean glyphWheel, boolean lookSelect, double deadzone, int glyphBase,
-        boolean packetFx, boolean shake, boolean fov) {
+        boolean packetFx, boolean shake, boolean fov,
+        double damageMultiplier, int historyMax) {
 
     public static Settings load(FileConfiguration c) {
         Set<Material> bl = EnumSet.noneOf(Material.class);
@@ -36,7 +37,9 @@ public record Settings(
                 c.getInt("wheel.glyph-base", 0xE200),
                 c.getBoolean("packet-fx.enabled", true),
                 c.getBoolean("packet-fx.shake", true),
-                c.getBoolean("packet-fx.fov", true));
+                c.getBoolean("packet-fx.fov", true),
+                c.getDouble("settings.damage-multiplier", 1.0),
+                c.getInt("settings.history-max-blocks", 250000));
     }
 
     public boolean worldAllowed(String name) {

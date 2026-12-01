@@ -32,6 +32,7 @@ public final class SelfTest {
     private final World world;
     private final Location origin;
     private final List<SkillId> queue = new ArrayList<>(List.of(SkillId.values()));
+    private boolean restoring;
     private final List<Component> report = new ArrayList<>();
     private BukkitTask task;
     private SkillId current;
@@ -58,6 +59,8 @@ public final class SelfTest {
         if (current == null) {
             if (queue.isEmpty()) { finish(null); return; }
             current = queue.remove(0);
+            if (current == SkillId.TERRA_RESTORE) { current = null; return; }   // được kiểm tra gián tiếp sau mỗi kỹ năng
+            restoring = false;
             player.teleport(origin);
             before = sample();
             String err = plugin.skills().cast(player, current);
@@ -74,21 +77,29 @@ public final class SelfTest {
             if (current == SkillId.SPATIAL_PATH) {
                 if (t < 100) player.teleport(player.getLocation().add(player.getLocation().getDirection().setY(0).normalize().multiply(0.45)));
                 else if (t == 100) run.stop();
-            } else if (run.acceptsInput() && run.age() >= 60) {
+            } else if (run.id() != SkillId.TERRA_RESTORE && run.acceptsInput() && run.age() >= (current == SkillId.STONE_CANNON ? 110 : 60)) {
                 run.onUse();
             }
         }
         if (t > TIMEOUT) { plugin.skills().cancel(player); add(current, false, "QUÁ THỜI GIAN (>" + TIMEOUT + " tick)"); next(); return; }
         if (run == null && plugin.skills().queue().pending() == 0) {
             if (++settle < 10) return;       // chờ vài tick cho entity bị xoá hẳn
+            if (!restoring && plugin.history().size(player.getUniqueId(), world) > 0
+                    && !plugin.getConfig().getBoolean(current.configPath() + ".auto-restore", false)) {
+                // chạy chiêu Restoration để kiểm tra khôi phục
+                player.teleport(origin);
+                String err = plugin.skills().cast(player, SkillId.TERRA_RESTORE);
+                restoring = true; settle = 0;
+                if (err != null) { add(current, false, "không chạy được Restoration: " + err); next(); }
+                return;
+            }
             verify();
             next();
         }
     }
 
     private void verify() {
-        boolean restore = plugin.getConfig().getBoolean(current.configPath() + ".restore-terrain", true)
-                && plugin.getConfig().getBoolean(current.configPath() + ".terrain-damage", true);
+        boolean restore = plugin.getConfig().getBoolean(current.configPath() + ".terrain-damage", true);
         short[] after = sample();
         int diff = 0;
         for (int i = 0; i < after.length; i++) if (after[i] != before[i]) diff++;

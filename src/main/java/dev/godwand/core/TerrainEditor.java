@@ -1,6 +1,7 @@
 package dev.godwand.core;
 
 import dev.godwand.GodWandPlugin;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -8,46 +9,32 @@ import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
-import java.util.Collection;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
  * Mọi thay đổi địa hình của một kỹ năng đi qua đây:
- *  - kiểm tra an toàn (blacklist, bedrock, tile entity, vùng bảo vệ, chunk đã nạp),
+ *  - kiểm tra an toàn (blacklist, bedrock, tile entity, vùng bảo vệ, chunk đã nạp, khoá toàn cục),
  *  - xếp hàng theo tick (BlockQueue, giới hạn max-blocks-per-tick),
- *  - lưu snapshot BlockData gốc để khôi phục theo batch.
+ *  - lưu snapshot (Saved) để khôi phục: tự động (auto-restore) hoặc chuyển vào TerrainHistory để chiêu Restoration xử lý.
  * visualOnly = true: không đụng block thật (chỉ gọi callback để dựng hiệu ứng).
  */
 public final class TerrainEditor {
 
     public record Removed(Block block, BlockData data) {}
+    public record Saved(int x, int y, int z, BlockData data) {}
+
+    private static final BlockData AIR = Bukkit.createBlockData(Material.AIR);
+    /** Khoá toàn cục: block đang bị thay đổi (chưa được khôi phục) thì kỹ năng khác không được đụng. */
+    private static final Map<UUID, Set<Long>> LOCKED = new HashMap<>();
 
     private final GodWandPlugin plugin;
     private final BlockQueue queue;
     private final World world;
     private final Protection protection;
     private final boolean visualOnly;
-    private final Map<Long, BlockData> originals = new LinkedHashMap<>();
-
-    /** Khoá toàn cục: block đang bị MỘT kỹ năng thay đổi thì kỹ năng khác không được đụng (tránh snapshot sai). */
-    private static final Map<UUID, Set<Long>> LOCKED = new HashMap<>();
-    private Set<Long> locked() { return LOCKED.computeIfAbsent(world.getUID(), k -> new HashSet<>()); }
-    public static int lockedTotal() { int n = 0; for (Set<Long> s : LOCKED.values()) n += s.size(); return n; }
-    private void record(Block b) {
-        long k = b.getBlockKey();
-        if (originals.putIfAbsent(k, b.getBlockData()) == null) locked().add(k);
-    }
-    private void unlock(long k) { locked().remove(k); }
+    private final Map<Long, Saved> originals = new LinkedHashMap<>();
 
     public TerrainEditor(GodWandPlugin plugin, Player owner, boolean visualOnly) {
         this.plugin = plugin;
@@ -57,12 +44,23 @@ public final class TerrainEditor {
         this.visualOnly = visualOnly;
     }
 
+    private static Set<Long> lockedSet(UUID w) { return LOCKED.computeIfAbsent(w, k -> new HashSet<>()); }
+    public static void unlock(UUID world, long key) { Set<Long> s = LOCKED.get(world); if (s != null) s.remove(key); }
+    public static int lockedTotal() { int n = 0; for (Set<Long> s : LOCKED.values()) n += s.size(); return n; }
+
+    private void record(Block b) {
+        long k = b.getBlockKey();
+        if (originals.containsKey(k)) return;
+        originals.put(k, new Saved(b.getX(), b.getY(), b.getZ(), b.getBlockData()));
+        lockedSet(world.getUID()).add(k);
+    }
+
     public int snapshotSize() { return originals.size(); }
 
     public boolean canEdit(Block b) {
         Material m = b.getType();
         if (m.isAir() || b.isLiquid()) return false;
-        if (locked().contains(b.getBlockKey())) return false;
+        if (lockedSet(world.getUID()).contains(b.getBlockKey())) return false;
         if (m.getHardness() < 0) return false;
         if (plugin.settings().blacklist().contains(m)) return false;
         if (!world.isChunkLoaded(b.getX() >> 4, b.getZ() >> 4)) return false;
@@ -72,7 +70,7 @@ public final class TerrainEditor {
 
     private boolean canPlaceAt(Block b) {
         Material m = b.getType();
-        if (locked().contains(b.getBlockKey())) return false;
+        if (lockedSet(world.getUID()).contains(b.getBlockKey())) return false;
         if (m.getHardness() < 0 || plugin.settings().blacklist().contains(m)) return false;
         if (!world.isChunkLoaded(b.getX() >> 4, b.getZ() >> 4)) return false;
         if (b.getState(false) instanceof TileState) return false;
@@ -121,57 +119,62 @@ public final class TerrainEditor {
         });
     }
 
-    /** Khôi phục một nhóm block cụ thể (bỏ qua key chưa từng bị đổi). */
-    public void restoreKeys(Collection<Long> keys, Consumer<Block> cb) {
-        final List<Long> list = new ArrayList<>();
-        final List<BlockData> datas = new ArrayList<>();
-        for (Long k : keys) {
-            BlockData d = originals.remove(k);
-            if (d != null) { list.add(k); datas.add(d); unlock(k); }
-        }
-        submitRestore(list, datas, cb);
-    }
-
-    /** Khôi phục toàn bộ snapshot, từ thấp lên cao (đất trước, cây/cỏ sau). */
-    public void restoreAll(Consumer<Block> cb) {
-        List<Map.Entry<Long, BlockData>> entries = new ArrayList<>(originals.entrySet());
-        originals.clear();
-        entries.sort(Comparator.comparingInt(e -> world.getBlockAtKey(e.getKey()).getY()));
-        List<Long> keys = new ArrayList<>(entries.size());
-        List<BlockData> datas = new ArrayList<>(entries.size());
-        for (var e : entries) { keys.add(e.getKey()); datas.add(e.getValue()); unlock(e.getKey()); }
-        submitRestore(keys, datas, cb);
-    }
-
-    /** Bỏ snapshot (khi restore-terrain = false). */
-    public void forget() { for (Long k : originals.keySet()) unlock(k); originals.clear(); }
-
-    /** Xoá cỏ/hoa/đuốc... ngay phía trên block vừa bị xoá để không bị lơ lửng. */
+    /** Xoá cỏ/hoa/đuốc... ngay phía trên block vừa bị xoá để không lơ lửng. */
     private void clearDependent(Block b) {
         Block up = b.getRelative(0, 1, 0);
         Material m = up.getType();
-        if (m.isAir() || up.isLiquid() || m.isSolid() || m.getHardness() > 0 || locked().contains(up.getBlockKey())) return;
+        if (m.isAir() || up.isLiquid() || m.isSolid() || m.getHardness() > 0
+                || lockedSet(world.getUID()).contains(up.getBlockKey())) return;
         if (plugin.settings().blacklist().contains(m) || up.getState(false) instanceof TileState) return;
         record(up);
         up.setBlockData(AIR, false);
     }
 
-    private void submitRestore(List<Long> keys, List<BlockData> datas, Consumer<Block> cb) {
-        if (keys.isEmpty()) return;
+    /** Khôi phục một nhóm block cụ thể (bỏ qua key chưa từng bị đổi). */
+    public void restoreKeys(Collection<Long> keys, Consumer<Block> cb) {
+        List<Saved> list = new ArrayList<>();
+        for (Long k : keys) {
+            Saved s = originals.remove(k);
+            if (s != null) { list.add(s); unlock(world.getUID(), k); }
+        }
+        submitRestore(list, cb);
+    }
+
+    /** Khôi phục toàn bộ snapshot, từ thấp lên cao. */
+    public void restoreAll(Consumer<Block> cb) {
+        List<Saved> list = new ArrayList<>(originals.values());
+        for (Long k : originals.keySet()) unlock(world.getUID(), k);
+        originals.clear();
+        list.sort(Comparator.comparingInt(Saved::y));
+        submitRestore(list, cb);
+    }
+
+    /** Lấy toàn bộ snapshot ra (để chuyển vào TerrainHistory). Khoá được GIỮ nguyên. */
+    public Map<Long, Saved> drain() {
+        Map<Long, Saved> copy = new LinkedHashMap<>(originals);
+        originals.clear();
+        return copy;
+    }
+
+    /** Bỏ snapshot, chấp nhận thay đổi vĩnh viễn. */
+    public void forget() {
+        for (Long k : originals.keySet()) unlock(world.getUID(), k);
+        originals.clear();
+    }
+
+    private void submitRestore(List<Saved> list, Consumer<Block> cb) {
+        if (list.isEmpty()) return;
         final int[] i = {0};
         queue.submit(budget -> {
-            while (i[0] < keys.size()) {
+            while (i[0] < list.size()) {
                 if (!budget.take()) return false;
-                Block b = world.getBlockAtKey(keys.get(i[0]));
-                if (world.isChunkLoaded(b.getX() >> 4, b.getZ() >> 4)) {
-                    b.setBlockData(datas.get(i[0]), false);
-                    if (cb != null) cb.accept(b);
-                }
-                i[0]++;
+                Saved s = list.get(i[0]++);
+                if (!world.isChunkLoaded(s.x() >> 4, s.z() >> 4)) continue;
+                Block b = world.getBlockAt(s.x(), s.y(), s.z());
+                b.setBlockData(s.data(), false);
+                if (cb != null) cb.accept(b);
             }
             return true;
         });
     }
-
-    private static final BlockData AIR = org.bukkit.Bukkit.createBlockData(Material.AIR);
 }

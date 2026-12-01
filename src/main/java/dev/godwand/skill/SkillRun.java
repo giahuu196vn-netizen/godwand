@@ -23,7 +23,7 @@ import java.util.*;
  * end() luôn được gọi đúng 1 lần (kể cả khi người chơi thoát/chết/đổi world/plugin tắt) và dọn mọi Display.
  */
 public abstract sealed class SkillRun
-        permits SpatialPathRun, StoneCannonRun, EarthDrillRun, SingularityRun, SupernovaRun, AtomicRun {
+        permits SpatialPathRun, StoneCannonRun, EarthDrillRun, SingularityRun, SupernovaRun, AtomicRun, RestoreRun {
 
     protected final GodWandPlugin plugin;
     protected final Player player;
@@ -55,7 +55,7 @@ public abstract sealed class SkillRun
 
     /** Sóng xung kích nở ra từ c (tự quản lý vòng đời). */
     protected void wave(Location c, double maxR, int life, float width, Material mat) {
-        waves.add(new Shockwave(scope, c, maxR, life, width, Bukkit.createBlockData(mat), 40));
+        waves.add(new Shockwave(scope, c, maxR, life, width, Bukkit.createBlockData(mat), 32));
     }
 
     /** @return true khi kỹ năng đã hoàn tất. */
@@ -110,8 +110,29 @@ public abstract sealed class SkillRun
 
     /** Sau khi kết thúc: khôi phục hoặc quên snapshot theo cấu hình. */
     protected void finishTerrain(java.util.function.Consumer<Block> fx) {
-        if (b("restore-terrain", true)) terrain.restoreAll(fx);
-        else terrain.forget();
+        if (b("auto-restore", false)) terrain.restoreAll(fx);                           // tự khôi phục (tuỳ chọn)
+        else plugin.history().absorb(player.getUniqueId(), world, terrain.drain());     // mặc định: chờ chiêu Restoration
+    }
+
+    /** Số tick chờ trước khi kết thúc: chỉ chờ khi bật auto-restore. */
+    protected int restoreWait(int delay) { return b("auto-restore", false) ? delay : 0; }
+
+    protected double dm(double v) { return v * plugin.settings().damageMultiplier(); }
+
+    /** Nếu thực thể đang kẹt trong block rắn -> dịch lên chỗ trống gần nhất phía trên. */
+    protected void unbury(org.bukkit.entity.LivingEntity e) {
+        Block eye = e.getEyeLocation().getBlock();
+        if (eye.isPassable() || !eye.getType().isSolid()) return;
+        Location l = e.getLocation();
+        int x = l.getBlockX(), y = l.getBlockY(), z = l.getBlockZ();
+        for (int dy = 0; dy < 120; dy++) {
+            Block a = world.getBlockAt(x, y + dy, z);
+            if (a.isPassable() && !a.isLiquid() && a.getRelative(0, 1, 0).isPassable()) {
+                e.teleport(new Location(world, x + .5, y + dy, z + .5, l.getYaw(), l.getPitch()));
+                e.setFallDistance(0);
+                return;
+            }
+        }
     }
 
     // ---------------- tiện ích ----------------
@@ -165,7 +186,7 @@ public abstract sealed class SkillRun
             double dist = le.getLocation().distance(c);
             if (dist > radius) continue;
             double f = 1.0 - dist / radius * 0.7;
-            le.damage(dmg * f, player);
+            le.damage(dm(dmg) * f, player);
             Vector v = le.getLocation().toVector().subtract(c.toVector());
             if (v.lengthSquared() < 1e-4) v = new Vector(0, 1, 0);
             v.normalize().multiply(knockback * f);

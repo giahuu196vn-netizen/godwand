@@ -48,7 +48,7 @@ Bỏ jar vào `plugins/`. PacketEvents (tuỳ chọn) cài thêm như plugin. L�
 | **Chuột phải** | dùng kỹ năng đang chọn |
 | **Shift + chuột phải** | chuyển nhanh sang kỹ năng kế tiếp |
 | **Chuột trái** | dừng kỹ năng / huỷ vòng chọn |
-| Chuột phải khi đang sạc | *Supernova*: nổ sớm (≥ `min-release-fraction`) · *I am Atomic*: **thả** cột sáng · *Spatial Path*: tắt |
+| Chuột phải khi đang sạc | *Stone Cannon*: bắn ở cấp hiện tại · *Supernova*: nổ sớm (≥ `min-release-fraction`) · *I am Atomic*: **thả** cột sáng · *Spatial Path*: tắt |
 
 Spigot/Paper không báo "giữ chuột phải" đáng tin cậy với vật phẩm không có animation, nên các kỹ năng sạc dùng
 mô hình **bấm để bắt đầu → tự sạc → bấm lần nữa để thả** (Supernova tự nổ sau `charge-ticks` ≈ 7 s).
@@ -56,7 +56,7 @@ mô hình **bấm để bắt đầu → tự sạc → bấm lần nữa để 
 ## 4. Đối chiếu video → mã
 | Cảnh trong video | Triển khai |
 |---|---|
-| Vòng chọn 6 ô, tên kỹ năng ở tâm | `WheelManager` + glyph `-` (font `godwand:wheel`); không có pack → actionbar |
+| Vòng chọn 7 ô, tên kỹ năng ở tâm | `WheelManager` + glyph `-` (font `godwand:wheel`); không có pack → actionbar |
 | **Spatial Path** – gió xoắn xanh lơ, đồi bị xẻ, bệ qua khoảng trống | `SpatialPathRun`: 2 dải xoắn CLOUD/END_ROD, đục hầm theo hướng nhìn, cầu kính xanh, khối văng; hoàn trả dần phía sau |
 | **Stone Cannon** | `StoneCannonRun`: gom đá quanh người (quỹ đạo) → nén thành đạn xoay → bắn `speed` block/tick xuyên cây/đất (`pierce-blocks`) → nổ tạo hố |
 | **Earth Drill** – khối bay lên thành mũi khoan, lao xuống, hố xoáy đỏ/đen | `EarthDrillRun`: LIFT → SPIN → DIVE → impact; hố hình phễu phủ NETHERRACK/BLACKSTONE/MAGMA theo xoắn ốc |
@@ -105,6 +105,20 @@ Mở rộng thêm: glyph tên/biểu tượng khác trong cùng font, `shader`/c
   2. **Khoá camera trong vòng chọn**: huỷ gói `PLAYER_ROTATION` đến từ client khi `WheelManager.isOpen` và tự tính con trỏ từ delta yaw/pitch.
   3. **Tint thật** bằng `WrapperPlayServerWorldBorder*`/overlay thay vì title glyph.
 * Khi nâng version PacketEvents, kiểm tra lại tên/chữ ký wrapper trong `PacketEventsFx` (đây là chỗ duy nhất phụ thuộc).
+
+## 7b. Cập nhật lớn (v1.1)
+* **Restoration (kỹ năng thứ 7, riêng):** mọi kỹ năng phá hoại giờ KHÔNG tự lấp lại. Địa hình bị đổi được lưu vào lịch sử của từng người
+  (`TerrainHistory`, tối đa `history-max-blocks`), và chỉ được dựng lại khi dùng chiêu **Restoration**: sóng xanh lục nở từ chân bạn,
+  khối đất rơi xuống lấp hố/hầm/miệng núi lửa theo batch/tick, thực thể bị kẹt trong block được đẩy ra. `/godwand history` xem số block đang chờ,
+  `/godwand restore` dựng lại tức thì (không hiệu ứng). Muốn kiểu cũ: `auto-restore: true` trong từng kỹ năng. Tắt plugin vẫn khôi phục hết (`restore-on-disable`).
+* **Spatial Path hết chôn người:** không còn lấp hầm phía sau; thêm cơ chế cứu hộ `unbury` (kẹt trong block thì dịch lên chỗ trống), vòng gió xuyên hầm (`RingFx`), sát thương gió.
+* **Stone Cannon 3 cấp gồng + lơ lửng:** chuột phải để bắt đầu gồng, người chơi bay lên và LƠ LỬNG (`LEVITATION` biên độ 255 = giữ nguyên độ cao; nếu server/phiên bản của bạn không giữ được độ cao thì tắt bằng `hover: false`).
+  Lv1 (25 tick) → Lv2 (60) → Lv3 (100): thêm đá quỹ đạo, vòng sóng, màu lửa; chuột phải lần nữa để bắn ở cấp hiện tại (tự bắn sau `max-hold-ticks`). Đạn to hơn, xuyên sâu hơn, sát thương/hố lớn hơn theo cấp (`levels.1-3` trong config).
+* **Earth Drill to hơn:** bán kính 9, dài 26, 420 khối (mỗi khối ×1,7), cao 36, hố 11×30, sát thương 150 bán kính 18, thêm sét khi va chạm.
+* **I am Atomic làm lại:** cột sáng tròn (3 lăng trụ xoay lệch + lõi trắng), vòng ma pháp 3 lớp + lục mang + rune, **3 quỹ đạo electron** như nguyên tử quay quanh cột, chóp 12 tia, vòng sóng dâng dọc cột, hố 36×16, sát thương **600** bán kính 80.
+* **Singularity:** thêm 2 quỹ đạo tím/xanh quay quanh lõi; sát thương 20/giây + 120 khi sụp.
+* **Supernova:** giữ nguyên.
+* `settings.damage-multiplier` nhân sát thương mọi kỹ năng để chỉnh nhanh. `max-blocks-per-tick` mặc định 800.
 
 ## 8. Hiệu ứng (bản làm đẹp)
 * **Shockwave** dùng chung (`core/Shockwave`): vòng sóng nở ra bằng 40 beam, mỏng dần rồi tan — dùng ở mọi vụ nổ/va chạm (Stone Cannon, Earth Drill, Singularity, Supernova ×3 vòng, Atomic ×3 vòng + 6 tia sét).
