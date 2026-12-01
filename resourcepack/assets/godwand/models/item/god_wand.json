@@ -1,0 +1,35 @@
+{
+  "credit": "God Wand - thân gậy + lõi ngọc phát sáng (fullbright qua face light_emission)",
+  "texture_size": [16, 16],
+  "textures": {
+    "0": "godwand:item/god_wand",
+    "particle": "godwand:item/god_wand"
+  },
+  "elements": [
+    { "name": "shaft", "from": [7.2, 0, 7.2], "to": [8.8, 11, 8.8],
+      "faces": { "north": {"uv": [0,5,2,16], "texture": "#0"}, "east": {"uv": [0,5,2,16], "texture": "#0"},
+                 "south": {"uv": [0,5,2,16], "texture": "#0"}, "west": {"uv": [0,5,2,16], "texture": "#0"},
+                 "up": {"uv": [0,5,2,7], "texture": "#0"}, "down": {"uv": [0,14,2,16], "texture": "#0"} } },
+    { "name": "collar", "from": [6.4, 10.6, 6.4], "to": [9.6, 12.2, 9.6],
+      "faces": { "north": {"uv": [3,10,9,13], "texture": "#0"}, "east": {"uv": [3,10,9,13], "texture": "#0"},
+                 "south": {"uv": [3,10,9,13], "texture": "#0"}, "west": {"uv": [3,10,9,13], "texture": "#0"},
+                 "up": {"uv": [3,10,9,13], "texture": "#0"}, "down": {"uv": [3,10,9,13], "texture": "#0"} } },
+    { "name": "gem_core", "from": [6.0, 12.2, 6.0], "to": [10.0, 16.0, 10.0],
+      "faces": { "north": {"uv": [10,0,16,6], "texture": "#0", "light_emission": 15}, "east": {"uv": [10,0,16,6], "texture": "#0", "light_emission": 15},
+                 "south": {"uv": [10,0,16,6], "texture": "#0", "light_emission": 15}, "west": {"uv": [10,0,16,6], "texture": "#0", "light_emission": 15},
+                 "up": {"uv": [10,0,16,6], "texture": "#0", "light_emission": 15}, "down": {"uv": [10,0,16,6], "texture": "#0", "light_emission": 15} } },
+    { "name": "gem_halo", "from": [5.0, 11.2, 5.0], "to": [11.0, 17.0, 11.0],
+      "faces": { "north": {"uv": [10,7,16,13], "texture": "#0", "light_emission": 15}, "east": {"uv": [10,7,16,13], "texture": "#0", "light_emission": 15},
+                 "south": {"uv": [10,7,16,13], "texture": "#0", "light_emission": 15}, "west": {"uv": [10,7,16,13], "texture": "#0", "light_emission": 15},
+                 "up": {"uv": [10,7,16,13], "texture": "#0", "light_emission": 15}, "down": {"uv": [10,7,16,13], "texture": "#0", "light_emission": 15} } }
+  ],
+  "display": {
+    "thirdperson_righthand": { "rotation": [0, -90, 55], "translation": [0, 1, -3], "scale": [1.2, 1.2, 1.2] },
+    "thirdperson_lefthand":  { "rotation": [0, 90, -55], "translation": [0, 1, -3], "scale": [1.2, 1.2, 1.2] },
+    "firstperson_righthand": { "rotation": [0, -90, 25], "translation": [1.1, 3.2, 1.13], "scale": [0.9, 0.9, 0.9] },
+    "firstperson_lefthand":  { "rotation": [0, 90, -25], "translation": [1.1, 3.2, 1.13], "scale": [0.9, 0.9, 0.9] },
+    "gui":    { "rotation": [20, 35, 0], "translation": [0, -1, 0], "scale": [1.0, 1.0, 1.0] },
+    "ground": { "rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [0.6, 0.6, 0.6] },
+    "fixed":  { "rotation": [0, 180, 0], "translation": [0, 0, 0], "scale": [1, 1, 1] }
+  }
+}

@@ -1,0 +1,25 @@
+name: GodWand
+version: '${version}'
+main: dev.godwand.GodWandPlugin
+api-version: '26.2'
+description: God Wand - Spatial Path, Stone Cannon, Earth Drill, Singularity, Supernova, I am Atomic
+author: GodWand
+softdepend: [packetevents, WorldGuard]
+commands:
+  godwand:
+    description: Quản lý God Wand
+    usage: /godwand <give|reload|cast|cancel|restore>
+    aliases: [gw]
+    permission: godwand.admin
+permissions:
+  godwand.admin:
+    default: op
+  godwand.use:
+    default: true
+    description: Dùng God Wand
+  godwand.skill.*:
+    default: true
+    description: Dùng mọi kỹ năng
+  godwand.bypass.protection:
+    default: false
+    description: Bỏ qua kiểm tra vùng bảo vệ

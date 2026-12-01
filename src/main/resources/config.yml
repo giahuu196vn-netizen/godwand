@@ -1,0 +1,150 @@
+# ==================================================================
+#  God Wand - config.yml
+# ==================================================================
+settings:
+  # Giới hạn cứng số block đổi/tick cho TOÀN server (mọi kỹ năng chia sẻ hàng đợi)
+  max-blocks-per-tick: 500
+  max-displays-per-run: 620      # số Display tối đa của 1 lần dùng kỹ năng
+  max-displays-total: 2200       # số Display tối đa toàn plugin
+  protection-mode: chunk         # off | chunk (nhanh) | block (gọi BlockBreakEvent cho từng block - chậm)
+  allowed-worlds: []             # rỗng = mọi world
+  affect-players: false          # kỹ năng có gây sát thương/hút người chơi khác không
+  restore-on-disable: true       # tắt plugin -> khôi phục ngay mọi block đã đổi
+  blacklist-materials: [BEDROCK, BARRIER, END_PORTAL_FRAME, END_PORTAL, NETHER_PORTAL, COMMAND_BLOCK, CHAIN_COMMAND_BLOCK, REPEATING_COMMAND_BLOCK, STRUCTURE_BLOCK, JIGSAW, SPAWNER, REINFORCED_DEEPSLATE]
+
+wand:
+  material: BLAZE_ROD
+  item-model: "godwand:god_wand"           # trỏ tới assets/godwand/items/god_wand.json
+  name: "<gradient:#ff4fd8:#7a5cff><bold>God Wand</bold></gradient>"
+  # Phím mở vòng chọn: Shift-less swap hands (F). Cuộn chuột / nhìn quanh để chọn, F hoặc chuột phải để xác nhận.
+
+wheel:
+  use-glyphs: false              # true khi đã cài resource pack (font godwand:wheel)
+  look-select: true              # chọn ô bằng cách xoay camera
+  deadzone-degrees: 7.0
+  glyph-base: 57856              # 0xE200
+
+resource-pack:
+  enabled: false
+  url: ""
+  sha1: ""
+  required: false
+  prompt: "God Wand resource pack"
+
+packet-fx:
+  enabled: true                  # cần plugin PacketEvents; nếu không có sẽ tự dùng fallback Bukkit
+  shake: true
+  fov: true
+
+skills:
+  spatial_path:
+    enabled: true
+    cooldown-seconds: 3
+    terrain-damage: true
+    restore-terrain: true
+    duration-ticks: 240          # tối đa thời gian bật
+    max-distance: 140            # hoặc tối đa quãng đường (block)
+    step-distance: 1.0           # mỗi lần di chuyển >= bước này thì mở đường tiếp
+    reach: 7                     # đào trước mặt tối đa bao nhiêu block
+    half-width: 1                # bề ngang = 2*half-width+1
+    height: 3
+    bridge-length: 6
+    bridge-material: LIGHT_BLUE_STAINED_GLASS
+    restore-delay-ticks: 100
+    fling-blocks: true
+    max-flung-per-tick: 5
+  stone_cannon:
+    enabled: true
+    cooldown-seconds: 6
+    terrain-damage: true
+    restore-terrain: true
+    gather-ticks: 16
+    gather-blocks: 14
+    speed: 2.4                   # block/tick
+    range: 90
+    pierce-radius: 1.6
+    pierce-blocks: 700           # tổng block có thể xuyên trước khi nổ
+    max-hardness: 20.0           # gặp block cứng hơn (vd obsidian=50) -> nổ
+    damage: 16
+    crater-radius: 5.0
+    crater-damage: 14
+    restore-delay-ticks: 200
+  earth_drill:
+    enabled: true
+    cooldown-seconds: 20
+    terrain-damage: true
+    restore-terrain: true
+    range: 50
+    gather-radius: 10
+    gather-count: 220
+    lift-height: 24
+    lift-ticks: 40
+    spin-ticks: 20
+    dive-ticks: 9
+    drill-radius: 5.0
+    drill-length: 14.0
+    turns: 4.0
+    shaft-radius: 6
+    shaft-depth: 18
+    damage: 30
+    damage-radius: 10
+    spiral-materials: [NETHERRACK, BLACKSTONE, MAGMA_BLOCK, BASALT, CRIMSON_NYLIUM]
+    restore-delay-ticks: 600
+  singularity:
+    enabled: true
+    cooldown-seconds: 25
+    terrain-damage: true
+    restore-terrain: true
+    range: 35
+    core-height: 10
+    duration-ticks: 140
+    pull-radius: 26
+    blocks-per-tick: 6
+    max-flying: 230
+    entity-pull: 0.16
+    damage-per-second: 4
+    collapse-damage: 14
+    restore-delay-ticks: 20
+  supernova:
+    enabled: true
+    cooldown-seconds: 60
+    terrain-damage: true
+    restore-terrain: true
+    charge-ticks: 140            # ~7 giây
+    min-release-fraction: 0.35   # chuột phải lần 2 để nổ sớm khi đã đạt >= tỉ lệ này
+    cast-distance: 16
+    height: 16
+    core-size: 5.0
+    pull-radius: 40
+    blocks-per-tick: 10
+    max-flying: 260
+    crater-radius: 26
+    damage: 60
+    damage-radius: 45
+    knockback: 3.0
+    sky-darken: true
+    restore-delay-ticks: 300
+  i_am_atomic:
+    enabled: true
+    cooldown-seconds: 120
+    terrain-damage: true
+    restore-terrain: true
+    cast-ticks: 90
+    require-release: true        # chờ chuột phải để thả (nếu false sẽ tự bắn)
+    hold-max-ticks: 140
+    climax-ticks: 40
+    aftermath-ticks: 140
+    freeze-player: true
+    ring-radius: 8.0
+    ground-ray-count: 28
+    ground-ray-length: 42
+    sky-ray-count: 16
+    sky-height: 90
+    column-radius: 2.0
+    beam-radius-max: 9.0
+    crater-radius: 30
+    crater-depth: 14
+    damage: 100
+    damage-radius: 55
+    web-rings: [10, 20, 30, 40]
+    restore-delay-ticks: 400

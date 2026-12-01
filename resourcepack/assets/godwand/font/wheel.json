@@ -1,0 +1,14 @@
+{
+  "providers": [
+    { "type": "bitmap", "file": "godwand:font/wheel_0.png", "ascent": 40, "height": 48, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/wheel_1.png", "ascent": 40, "height": 48, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/wheel_2.png", "ascent": 40, "height": 48, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/wheel_3.png", "ascent": 40, "height": 48, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/wheel_4.png", "ascent": 40, "height": 48, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/wheel_5.png", "ascent": 40, "height": 48, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/overlay_0.png", "ascent": 250, "height": 500, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/overlay_1.png", "ascent": 250, "height": 500, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/overlay_2.png", "ascent": 250, "height": 500, "chars": [""] },
+    { "type": "bitmap", "file": "godwand:font/overlay_3.png", "ascent": 250, "height": 500, "chars": [""] }
+  ]
+}

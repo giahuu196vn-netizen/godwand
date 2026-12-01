@@ -1,0 +1,206 @@
+package dev.godwand.skill;
+
+import dev.godwand.GodWandPlugin;
+import dev.godwand.core.Scope;
+import dev.godwand.core.Shockwave;
+import dev.godwand.core.Swarm;
+import dev.godwand.core.TerrainEditor;
+import dev.godwand.wand.SkillId;
+import org.bukkit.*;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.ArmorStand;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.util.RayTraceResult;
+import org.bukkit.util.Vector;
+
+import java.util.*;
+
+/**
+ * Một lần dùng kỹ năng. Vòng đời: constructor -> tick() mỗi tick đến khi onTick() trả true -> end().
+ * end() luôn được gọi đúng 1 lần (kể cả khi người chơi thoát/chết/đổi world/plugin tắt) và dọn mọi Display.
+ */
+public abstract sealed class SkillRun
+        permits SpatialPathRun, StoneCannonRun, EarthDrillRun, SingularityRun, SupernovaRun, AtomicRun {
+
+    protected final GodWandPlugin plugin;
+    protected final Player player;
+    protected final World world;
+    protected final SkillId skill;
+    protected final ConfigurationSection cfg;
+    protected final Scope scope;
+    protected final Swarm swarm;
+    protected final TerrainEditor terrain;
+    protected int age;
+    private boolean ended;
+    private final List<Shockwave> waves = new ArrayList<>();
+    private final Set<UUID> darkened = new HashSet<>();
+
+    protected SkillRun(GodWandPlugin plugin, Player player, SkillId skill) {
+        this.plugin = plugin;
+        this.player = player;
+        this.world = player.getWorld();
+        this.skill = skill;
+        ConfigurationSection s = plugin.getConfig().getConfigurationSection(skill.configPath());
+        this.cfg = s != null ? s : plugin.getConfig().createSection(skill.configPath());
+        this.scope = new Scope(plugin.settings().maxDisplaysPerRun(), plugin.settings().maxDisplaysTotal());
+        this.swarm = new Swarm(world, scope);
+        this.terrain = new TerrainEditor(plugin, player, !cfg.getBoolean("terrain-damage", true));
+    }
+
+    public final SkillId id() { return skill; }
+    public final int age() { return age; }
+
+    /** Sóng xung kích nở ra từ c (tự quản lý vòng đời). */
+    protected void wave(Location c, double maxR, int life, float width, Material mat) {
+        waves.add(new Shockwave(scope, c, maxR, life, width, Bukkit.createBlockData(mat), 40));
+    }
+
+    /** @return true khi kỹ năng đã hoàn tất. */
+    protected abstract boolean onTick();
+
+    protected void onEnd(boolean cancelled) { }
+
+    /** Kỹ năng đang chờ người chơi bấm chuột phải thêm lần nữa (thả sạc, nổ sớm...). */
+    public boolean acceptsInput() { return false; }
+    public void onUse() { }
+    /** Bật/tắt bằng chuột phải (Spatial Path). */
+    public boolean toggles() { return false; }
+    /** Người chơi yêu cầu dừng (chuột trái / chuột phải với skill toggle). */
+    public void stop() { end(true); }
+
+    public final boolean tick() {
+        if (ended) return true;
+        if (!player.isOnline() || player.isDead() || !player.getWorld().equals(world)) {
+            end(true);
+            return true;
+        }
+        age++;
+        try {
+            if (onTick()) { end(false); return true; }
+            swarm.tick();
+            waves.removeIf(w -> { boolean done = w.tick(); if (done) w.remove(); return done; });
+        } catch (Throwable t) {
+            plugin.getLogger().log(java.util.logging.Level.SEVERE, "Lỗi kỹ năng " + skill.key(), t);
+            end(true);
+            return true;
+        }
+        return false;
+    }
+
+    public final void end(boolean cancelled) {
+        if (ended) return;
+        ended = true;
+        try { onEnd(cancelled); }
+        catch (Throwable t) { plugin.getLogger().log(java.util.logging.Level.SEVERE, "Lỗi onEnd " + skill.key(), t); }
+        for (UUID id : darkened) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) p.resetPlayerTime();
+        }
+        swarm.clear();
+        scope.clear();
+    }
+
+    // ---------------- cấu hình ----------------
+    protected double d(String k, double def) { return cfg.getDouble(k, def); }
+    protected int i(String k, int def) { return cfg.getInt(k, def); }
+    protected boolean b(String k, boolean def) { return cfg.getBoolean(k, def); }
+
+    /** Sau khi kết thúc: khôi phục hoặc quên snapshot theo cấu hình. */
+    protected void finishTerrain(java.util.function.Consumer<Block> fx) {
+        if (b("restore-terrain", true)) terrain.restoreAll(fx);
+        else terrain.forget();
+    }
+
+    // ---------------- tiện ích ----------------
+    protected Location target(double range) {
+        Location eye = player.getEyeLocation();
+        RayTraceResult r = world.rayTraceBlocks(eye, eye.getDirection(), range, FluidCollisionMode.NEVER, true);
+        if (r != null) return r.getHitPosition().toLocation(world);
+        Location end = eye.clone().add(eye.getDirection().multiply(range));
+        end.setY(groundY(end.getBlockX(), end.getBlockZ()) + 1);
+        return end;
+    }
+
+    protected int groundY(int x, int z) {
+        return world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+    }
+
+    protected Block topBlock(int x, int z) {
+        return world.getBlockAt(x, world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING), z);
+    }
+
+    /** Các block rắn trong hình cầu, sắp xếp từ gần tâm ra xa. */
+    protected List<Block> sphereSolid(Location c, double r, double yScale) {
+        List<Block> out = new ArrayList<>();
+        int cx = c.getBlockX(), cy = c.getBlockY(), cz = c.getBlockZ();
+        int ri = (int) Math.ceil(r), ry = (int) Math.ceil(r * yScale);
+        double r2 = r * r;
+        for (int x = -ri; x <= ri; x++)
+            for (int z = -ri; z <= ri; z++)
+                for (int y = -ry; y <= ry; y++) {
+                    double dy = y / yScale;
+                    if (x * x + z * z + dy * dy > r2) continue;
+                    int by = cy + y;
+                    if (by < world.getMinHeight() || by >= world.getMaxHeight()) continue;
+                    Block bl = world.getBlockAt(cx + x, by, cz + z);
+                    Material m = bl.getType();
+                    if (m.isAir() || bl.isLiquid()) continue;
+                    out.add(bl);
+                }
+        final double fx = c.getX(), fy = c.getY(), fz = c.getZ();
+        out.sort(Comparator.comparingDouble(bl ->
+                (bl.getX() + .5 - fx) * (bl.getX() + .5 - fx) + (bl.getY() + .5 - fy) * (bl.getY() + .5 - fy)
+                        + (bl.getZ() + .5 - fz) * (bl.getZ() + .5 - fz)));
+        return out;
+    }
+
+    protected void damageArea(Location c, double radius, double dmg, double knockback, boolean up) {
+        boolean hitPlayers = plugin.settings().affectPlayers();
+        for (Entity e : world.getNearbyEntities(c, radius, radius, radius)) {
+            if (!(e instanceof LivingEntity le) || e.equals(player) || e instanceof ArmorStand) continue;
+            if (e instanceof Player pl && (!hitPlayers || pl.getGameMode() == GameMode.SPECTATOR)) continue;
+            double dist = le.getLocation().distance(c);
+            if (dist > radius) continue;
+            double f = 1.0 - dist / radius * 0.7;
+            le.damage(dmg * f, player);
+            Vector v = le.getLocation().toVector().subtract(c.toVector());
+            if (v.lengthSquared() < 1e-4) v = new Vector(0, 1, 0);
+            v.normalize().multiply(knockback * f);
+            if (up) v.setY(Math.abs(v.getY()) + 0.35 * f);
+            le.setVelocity(v);
+        }
+    }
+
+    protected List<Player> playersNear(Location c, double r) {
+        List<Player> out = new ArrayList<>();
+        for (Player p : world.getPlayers()) if (p.getLocation().distanceSquared(c) <= r * r) out.add(p);
+        return out;
+    }
+
+    protected void shake(Location c, double radius, float intensity, int ticks) {
+        for (Player p : playersNear(c, radius)) plugin.packetFx().shake(p, intensity, ticks);
+    }
+
+    /** Đổi thời gian client (trời tối) cho người chơi gần đó; tự reset khi kỹ năng kết thúc. */
+    protected void darken(Location c, double radius, long time) {
+        for (Player p : playersNear(c, radius)) {
+            p.setPlayerTime(time, false);
+            darkened.add(p.getUniqueId());
+        }
+    }
+
+    protected void sound(Location l, Sound s, float vol, float pitch) {
+        world.playSound(l, s, SoundCategory.MASTER, vol, pitch);
+    }
+
+    protected Vector debrisVelocity(Location from, Location to, double speed, double up) {
+        Vector v = to.toVector().subtract(from.toVector());
+        if (v.lengthSquared() < 1e-4) v = new Vector(Math.random() - .5, 0, Math.random() - .5);
+        v.setY(0).normalize().multiply(speed * (0.4 + Math.random()));
+        v.setY(up * (0.5 + Math.random()));
+        return v;
+    }
+}

@@ -1,0 +1,2 @@
+give @s minecraft:blaze_rod[item_model="godwand:god_wand",custom_name={text:"God Wand",color:"light_purple",bold:true,italic:false},unbreakable={},lore=[{text:"Kỹ năng: Singularity",color:"gray",italic:false},{text:"F: vòng chọn | Chuột phải: dùng",color:"dark_gray",italic:false}],custom_data={PublicBukkitValues:{"godwand:wand":1b,"godwand:skill":"singularity","godwand:charge":0}}]
+tellraw @s {text:"[GodWand] Đã nhận God Wand (Singularity). Cầm gậy: F = vòng chọn, chuột phải = dùng.",color:"light_purple"}
