@@ -132,6 +132,9 @@ skills:
     cooldown-seconds: 120
     terrain-damage: true
     auto-restore: false
+    affect-players: true         # I AM ATOMIC gây sát thương/hút/làm mù cả người chơi khác
+    pull-players: true           # hút nhẹ người chơi khác vào tâm trong lúc gồng
+    pull-radius: 70
     cast-ticks: 90
     require-release: true
     hold-max-ticks: 140
@@ -139,7 +142,7 @@ skills:
     aftermath-ticks: 140
     freeze-player: true
     ring-radius: 9.0
-    ground-ray-count: 28
+    ground-ray-count: 36
     ground-ray-length: 46
     sky-ray-count: 12
     sky-height: 90
@@ -153,6 +156,78 @@ skills:
     damage-radius: 80
     web-rings: [10, 20, 30, 40, 50]
     restore-delay-ticks: 400
+  sword_rain:
+    enabled: true
+    cooldown-seconds: 25
+    terrain-damage: true
+    auto-restore: false
+    affect-players: true
+    summon-ticks: 50
+    ready-max-ticks: 400
+    fire-ticks: 220              # thời gian mưa kiếm (tick)
+    sword-count: 14              # số kiếm lơ lửng trong vòng
+    halo-radius: 9
+    halo-height: 20
+    sword-scale: 9               # độ dài kiếm (block)
+    range: 70                    # tầm nhắm
+    spread: 16                   # độ rộng vùng kiếm rơi
+    swords-per-tick: 2
+    max-alive: 70
+    speed: 2.4
+    damage: 90
+    impact-radius: 6
+    crater-radius: 3.2
+    restore-delay-ticks: 200
+  block_wings:
+    enabled: true
+    cooldown-seconds: 10
+    duration-ticks: 1200         # 60 giây bay
+    fly-speed: 0.2               # 0.1 = bình thường, tối đa 1.0
+    dash-speed: 2.2
+    dash-damage: 40
+    dash-cooldown-ticks: 25
+    feathers: 7
+    blocks-per-feather: 5
+    blocks: [GRASS_BLOCK, DIRT, OAK_LEAVES, COARSE_DIRT, MOSS_BLOCK, SPRUCE_LEAVES, PODZOL, DIRT]
+    terrain-damage: false
+    auto-restore: false
+    affect-players: true
+  silent_gate:
+    enabled: true
+    cooldown-seconds: 30
+    terrain-damage: true
+    auto-restore: false
+    affect-players: true
+    summon-ticks: 60
+    ready-max-ticks: 400
+    fire-ticks: 300              # 15 giây
+    gate-radius: 14
+    gate-distance: 24
+    gate-height: 28
+    range: 80
+    spread: 22
+    beams-per-tick: 3
+    beam-life-ticks: 5
+    max-alive: 60
+    damage: 70
+    impact-radius: 5
+    crater-radius: 2.8
+    restore-delay-ticks: 200
+  hollow_purple:
+    enabled: true
+    cooldown-seconds: 45
+    terrain-damage: true
+    auto-restore: false
+    affect-players: true
+    charge-ticks: 50
+    merge-ticks: 40
+    ready-max-ticks: 200
+    orb-separation: 6
+    radius: 9                    # bán kính đường hầm bị xoá
+    speed: 1.8                   # block/tick
+    range: 150
+    damage: 220
+    restore-delay-ticks: 200
   terra_restore:
     enabled: true
     cooldown-seconds: 3

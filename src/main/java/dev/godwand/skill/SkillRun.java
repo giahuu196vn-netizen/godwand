@@ -23,7 +23,8 @@ import java.util.*;
  * end() luôn được gọi đúng 1 lần (kể cả khi người chơi thoát/chết/đổi world/plugin tắt) và dọn mọi Display.
  */
 public abstract sealed class SkillRun
-        permits SpatialPathRun, StoneCannonRun, EarthDrillRun, SingularityRun, SupernovaRun, AtomicRun, RestoreRun {
+        permits SpatialPathRun, StoneCannonRun, EarthDrillRun, SingularityRun, SupernovaRun, AtomicRun, RestoreRun,
+                SwordRainRun, BlockWingsRun, SilentGateRun, HollowPurpleRun {
 
     protected final GodWandPlugin plugin;
     protected final Player player;
@@ -178,8 +179,11 @@ public abstract sealed class SkillRun
         return out;
     }
 
+    /** Chiêu có ảnh hưởng người chơi khác không: ưu tiên skills.<tên>.affect-players, mặc định theo settings. */
+    protected boolean hitPlayers() { return cfg.getBoolean("affect-players", plugin.settings().affectPlayers()); }
+
     protected void damageArea(Location c, double radius, double dmg, double knockback, boolean up) {
-        boolean hitPlayers = plugin.settings().affectPlayers();
+        boolean hitPlayers = hitPlayers();
         for (Entity e : world.getNearbyEntities(c, radius, radius, radius)) {
             if (!(e instanceof LivingEntity le) || e.equals(player) || e instanceof ArmorStand) continue;
             if (e instanceof Player pl && (!hitPlayers || pl.getGameMode() == GameMode.SPECTATOR)) continue;
@@ -193,6 +197,20 @@ public abstract sealed class SkillRun
             if (up) v.setY(Math.abs(v.getY()) + 0.35 * f);
             le.setVelocity(v);
         }
+    }
+
+    /** Cả 4 góc chunk quanh c (bán kính r) đã nạp -> an toàn để quét block mà không ép nạp chunk. */
+    protected boolean chunksLoaded(Location c, double r) {
+        int x0 = (int) Math.floor(c.getX() - r) >> 4, x1 = (int) Math.floor(c.getX() + r) >> 4;
+        int z0 = (int) Math.floor(c.getZ() - r) >> 4, z1 = (int) Math.floor(c.getZ() + r) >> 4;
+        return world.isChunkLoaded(x0, z0) && world.isChunkLoaded(x0, z1) && world.isChunkLoaded(x1, z0) && world.isChunkLoaded(x1, z1);
+    }
+
+    /** Người chơi khác (không phải người dùng, không spectator) trong bán kính. */
+    protected List<Player> others(Location c, double r) {
+        List<Player> out = new ArrayList<>();
+        for (Player p : playersNear(c, r)) if (!p.equals(player) && p.getGameMode() != GameMode.SPECTATOR) out.add(p);
+        return out;
     }
 
     protected List<Player> playersNear(Location c, double r) {

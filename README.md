@@ -64,7 +64,7 @@ mô hình **bấm để bắt đầu → tự sạc → bấm lần nữa để 
 | **Supernova** – ~7 s sạc, hố đen viền hồng, xoáy hút, siêu nổ | `SupernovaRun`: lõi 3 khối quay + viền hồng + đĩa bồi tụ, trời tối (`setPlayerTime`), sóng xung kích, hố mở từ tâm ra |
 | **I am Atomic** – vòng tím, tia đất/trời, cột sáng, hình chóp, lưới tia | `AtomicRun`: CAST (2 vòng ngược chiều + rune + tia + cột) → HOLD → CLIMAX (cột 9 block + chóp 10 tia + hố) → AFTER (lưới 32 tia + vòng đồng tâm bám địa hình, cột tan dần) |
 
-*Block Dominion* xuất hiện trên vòng chọn trong video nhưng ngoài 6 kỹ năng yêu cầu nên **chưa** được triển khai;
+*Block Dominion* nay đã được làm ở v1.2 (xem bên dưới);
 thêm kỹ năng = thêm 1 giá trị vào `SkillId`, 1 lớp trong `permits` của `SkillRun`, 1 dòng `SkillFactory`, 1 ô glyph.
 
 ## 5. Chống lag & an toàn
@@ -129,7 +129,7 @@ Mở rộng thêm: glyph tên/biểu tượng khác trong cùng font, `shader`/c
 Chạy trong arena (data pack bên dưới dựng sẵn) với quyền OP:
 ```
 /function godwand:arena
-/godwand selftest        # chạy lần lượt 6 kỹ năng, mất ~1-3 phút
+/godwand selftest        # chạy lần lượt 11 kỹ năng, mất ~1-3 phút
 /godwand stats           # kỹ năng đang chạy, Display, job chờ, block khoá, mspt
 ```
 `selftest` báo cho từng kỹ năng: số tick, mspt trung bình/lớn nhất, **Display rò rỉ (phải 0)**, **số block còn khác trước khi chạy
@@ -156,3 +156,21 @@ Gậy từ data pack ghi sẵn `PublicBukkitValues` (`godwand:wand`, `godwand:sk
 ## 11. Cấu hình
 Xem `config.yml` — mỗi kỹ năng có `enabled`, `cooldown-seconds`, `terrain-damage`, `restore-terrain`, bán kính/thời lượng/sát thương.
 Gợi ý hiệu năng: server yếu → `max-blocks-per-tick: 200`, `max-displays-per-run: 250`, giảm `crater-radius`.
+
+## v1.2 – 4 chiêu mới + làm lại I am Atomic
+
+| Chiêu | Video | Cách dùng | Class |
+|---|---|---|---|
+| **Sword Rain** | 5512, 5517 | Chọn chiêu → vòng kiếm vàng khổng lồ lơ lửng trên đầu → **chuột phải** thả mưa kiếm xuống điểm đang nhìn. **Shift** hoặc chuột trái để dừng. | `SwordRainRun` |
+| **Block Dominion** | 5513, 5517 | Cánh dựng từ khối đất/cỏ/lá, **bay** tối đa 60s. Chuột phải: lướt tới (gây sát thương). Chuột trái: hạ cánh. | `BlockWingsRun` |
+| **Silent Gate** | 5514, 5518 | Cổng ma pháp xanh ngọc trên trời (3 vòng + lục mang + cột sáng). **Chuột phải** ra lệnh → bắn mưa tia sáng 15s xuống vòng tròn dưới đất (vòng này bám theo chỗ bạn nhìn). | `SilentGateRun` |
+| **Hollow Purple** | 5519 | Cầu xanh (Lapse) + cầu đỏ (Reversal) hai bên → hợp nhất thành cầu tím + sét → **chuột phải** "RELEASED!" bắn cầu tím xoá đường hầm bán kính 9, dài 150 block. | `HollowPurpleRun` |
+
+**I am Atomic (video 5520) làm lại:** giờ **ảnh hưởng cả người chơi khác** (`affect-players: true` riêng của chiêu, không cần bật toàn cục):
+* lúc gồng: người khác trong 70 block bị hút nhẹ vào tâm, phát sáng, tối màn hình, bị sét nhắm vào từng người;
+* lúc thả: sát thương 600 (nhân `damage-multiplier`), hất tung, mù + choáng + chậm, thông báo trong chat, sét đánh liên tục vào mọi người trong bán kính;
+* hiệu ứng mới: chữ **I AM → ATOMIC** nổi trên đầu, xoắn ốc END_ROD quanh cột, vòng ngoài thứ 4 có vạch chia 72 nấc, 36 tia mặt đất, vòng "vương miện" nghiêng quay trên đỉnh cột.
+
+Cả 4 chiêu mới cũng có `affect-players: true` trong config; muốn chỉ đánh quái, đổi thành `false`.
+Địa hình bị phá bởi chiêu mới được lưu lại để chiêu **Restoration** dựng lại. Resource pack + data pack đã có 11 ô/11 lệnh `give`.
+Lưu ý: kiếm dùng **ItemDisplay** (GOLDEN_SWORD) nên cần client nhìn thấy item bình thường; chiêu bay đặt tạm `SLOW_FALLING` 10s khi hạ cánh để khỏi chết do rơi.

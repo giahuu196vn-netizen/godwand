@@ -17,6 +17,10 @@ final class SkillFactory {
             case SUPERNOVA -> new SupernovaRun(plugin, p);
             case I_AM_ATOMIC -> new AtomicRun(plugin, p);
             case TERRA_RESTORE -> new RestoreRun(plugin, p);
+            case SWORD_RAIN -> new SwordRainRun(plugin, p);
+            case BLOCK_WINGS -> new BlockWingsRun(plugin, p);
+            case SILENT_GATE -> new SilentGateRun(plugin, p);
+            case HOLLOW_PURPLE -> new HollowPurpleRun(plugin, p);
         };
     }
 }

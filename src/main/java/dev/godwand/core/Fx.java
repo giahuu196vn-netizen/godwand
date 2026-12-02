@@ -10,6 +10,9 @@ import org.bukkit.World;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
+import org.bukkit.entity.ItemDisplay;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Vector;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
@@ -155,6 +158,57 @@ public final class Fx {
             if (i % 2 == 0) w.spawnParticle(Particle.ELECTRIC_SPARK, new Location(w, nx, ny, nz), 1, .05, .05, .05, 0.02, null, true);
             px = nx; py = ny; pz = nz;
         }
+    }
+
+    /** Chữ luôn quay về phía người nhìn (billboard). */
+    public static TextDisplay billboardText(Scope s, Location l, String text, TextColor color, float scale) {
+        if (!s.canSpawn()) return null;
+        TextDisplay d = l.getWorld().spawn(l, TextDisplay.class, e -> {
+            e.text(Component.text(text, color).decorate(TextDecoration.BOLD));
+            e.setBillboard(Display.Billboard.CENTER);
+            e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+            e.setPersistent(false);
+            e.addScoreboardTag(TAG);
+            e.setViewRange(4f);
+            e.setBrightness(FULL);
+            e.setTeleportDuration(1);
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale), new Quaternionf()));
+        });
+        return s.add(d);
+    }
+
+    /** ItemDisplay (vd kiếm vàng khổng lồ). */
+    public static ItemDisplay item(Scope s, Location l, ItemStack stack, float scale, int teleportTicks) {
+        if (!s.canSpawn()) return null;
+        ItemDisplay d = l.getWorld().spawn(l, ItemDisplay.class, e -> {
+            e.setItemStack(stack);
+            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            e.setPersistent(false);
+            e.addScoreboardTag(TAG);
+            e.setViewRange(4f);
+            e.setBrightness(FULL);
+            e.setTeleportDuration(teleportTicks);
+            e.setTransformation(new Transformation(new Vector3f(), new Quaternionf(), new Vector3f(scale), new Quaternionf()));
+        });
+        return s.add(d);
+    }
+
+    /** Đặt + quay item sao cho mũi (hướng chéo 45 độ của sprite kiếm) chỉ theo dir. */
+    public static void aimItem(ItemDisplay d, Location at, Vector dir, float scale, int interp) {
+        if (d == null || !d.isValid()) return;
+        Vector3f v = new Vector3f((float) dir.getX(), (float) dir.getY(), (float) dir.getZ());
+        if (v.lengthSquared() < 1e-6f) return;
+        v.normalize();
+        d.teleport(at);
+        Quaternionf q = new Quaternionf().rotationTo(0.70710677f, 0.70710677f, 0f, v.x, v.y, v.z);
+        animate(d, new Transformation(new Vector3f(), q, new Vector3f(scale), new Quaternionf()), interp);
+    }
+
+    /** Khối lập phương xoay tự do quanh tâm c (để dựng quả cầu năng lượng từ vài khối xoay lệch nhau). */
+    public static void cube(BlockDisplay d, Location c, float size, float rx, float ry, float rz, int interp) {
+        if (d == null || !d.isValid()) return;
+        d.teleport(c);
+        animate(d, centered(new Vector3f(size, size, size), new Quaternionf().rotateXYZ(rx, ry, rz)), interp);
     }
 
     public static void puff(World w, Location l, Particle p, int count, double spread, double speed) {

@@ -54,7 +54,10 @@ public final class AtomicRun extends SkillRun {
     private final BlockData cyan = Bukkit.createBlockData(Material.LIGHT_BLUE_CONCRETE);
 
     private final Location center;
-    private final RingFx ringOuter, ringMid, ringInner;
+    private final RingFx ringOuter, ringMid, ringInner, ringFar, ringCrown;
+    private final TextDisplay iAmText;
+    private final boolean pull = b("pull-players", true);
+    private final double pullR = d("pull-radius", 70);
     private final RingFx[] orbits = new RingFx[3];
     private final BlockDisplay[] electrons = new BlockDisplay[3];
     private final BlockDisplay[] hex = new BlockDisplay[6];
@@ -75,6 +78,9 @@ public final class AtomicRun extends SkillRun {
         ringOuter = new RingFx(scope, 32, 0.22f, purple, flat);
         ringMid = new RingFx(scope, 24, 0.16f, magenta, flat);
         ringInner = new RingFx(scope, 16, 0.12f, white, flat);
+        ringFar = new RingFx(scope, 40, 0.14f, cyan, flat);
+        ringCrown = new RingFx(scope, 28, 0.4f, white, flat);
+        iAmText = Fx.billboardText(scope, center.clone().add(0, 4.2, 0), "I AM", TextColor.color(0xF2CCFF), 6f);
         for (int k = 0; k < 6; k++) hex[k] = Fx.beam(scope, flat, flat.clone().add(0.1, 0, 0), 0.12f, k % 2 == 0 ? magenta : purple);
         gRays = new BlockDisplay[groundRays];
         sRays = new BlockDisplay[skyRays];
@@ -137,6 +143,13 @@ public final class AtomicRun extends SkillRun {
         ringOuter.update(flat, ringR * grow, rotA, 0, 0, 0.22f, 1);
         ringMid.update(flat, ringR * 0.72 * grow, -rotA * 1.4, 0, 0, 0.16f, 1);
         ringInner.update(flat, ringR * 0.4 * grow, rotA * 2, 0, 0, 0.12f, 1);
+        ringFar.update(flat, ringR * 1.55 * grow, -rotA * 0.6, 0, 0, 0.14f, 1);
+        if (age % 3 == 0) for (int k = 0; k < 72; k++) {
+            double a = k * Util.TAU / 72 - rotA * 0.6;
+            double r0 = ringR * 1.55 * grow, r1 = r0 + (k % 6 == 0 ? 1.6 : 0.7);
+            for (double rr = r0; rr <= r1; rr += 0.35)
+                Fx.dustT(center.clone().add(Math.cos(a) * rr, 0.12, Math.sin(a) * rr), Color.fromRGB(170, 240, 255), Color.fromRGB(150, 90, 255), 1.1f, 1, 0.01);
+        }
         // hình lục mang (2 tam giác ngược chiều)
         double hr = ringR * 0.7 * grow;
         for (int t = 0; t < 2; t++) {
@@ -215,6 +228,40 @@ public final class AtomicRun extends SkillRun {
         }
     }
 
+    /** Xoắn ốc hạt quanh cột + chữ I AM bay lên theo tiến độ. */
+    private void helix(double height) {
+        for (int s = 0; s < 2; s++) for (int k = 0; k < 10; k++) {
+            double u = (k / 10.0 + age * 0.02) % 1.0, a = u * Util.TAU * 6 + s * Math.PI;
+            double r = colR + 2.2 + Math.sin(u * 9 + age * 0.1) * 0.5;
+            world.spawnParticle(Particle.END_ROD, center.clone().add(Math.cos(a) * r, u * height, Math.sin(a) * r), 1, 0, 0, 0, 0, null, true);
+        }
+    }
+
+    /** Người chơi khác bị hút nhẹ vào tâm, phát sáng, bị sét nhắm vào. Chạy ở CAST/HOLD. */
+    private void affectOthers(double p) {
+        if (!pull || !hitPlayers()) return;
+        for (Player o : others(center, pullR)) {
+            if (age % 2 == 0) {
+                Vector v = center.toVector().subtract(o.getLocation().toVector());
+                double dist = v.length();
+                if (dist > 4) {
+                    v.setY(0).normalize().multiply(0.05 + 0.14 * p);
+                    o.setVelocity(o.getVelocity().add(v));
+                }
+            }
+            if (age % 20 == 0) {
+                o.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 60, 0, false, false, false));
+                o.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 80, 0, false, false, false));
+                o.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 40, 1, false, false, false));
+            }
+            if (age % 14 == 0 && p > 0.3) {
+                Location top = o.getLocation().add(Util.rnd(-3, 3), 25, Util.rnd(-3, 3));
+                Fx.bolt(top, o.getLocation().add(0, 1, 0), 9, 2.2, Color.fromRGB(230, 150, 255), Color.WHITE);
+                sound(o.getLocation(), Sound.ENTITY_LIGHTNING_BOLT_IMPACT, 1.2f, 1.6f);
+            }
+        }
+    }
+
     private void tintPlayers(int level) {
         for (Player p : playersNear(center, 160)) plugin.packetFx().tint(p, TextColor.color(0xA030FF), level, 2, 6, 6);
     }
@@ -228,9 +275,13 @@ public final class AtomicRun extends SkillRun {
         double h = skyH * Util.easeOut(Math.max(0, p - 0.2) / 0.8);
         drawColumn(colR * Util.easeOut(p), h + 0.1, 0);
         columnFx(colR, Math.max(3, h));
+        helix(Math.max(3, h * 0.6));
+        affectOthers(p);
+        if (iAmText != null && iAmText.isValid()) iAmText.teleport(center.clone().add(0, 4.2 + p * 3, 0));
         if (age > 20 && age % 10 == 0) darken(center, 160, 14000 + (long) (p * 6000));
         if (age % 6 == 0) tintPlayers(p > 0.7 ? 2 : p > 0.35 ? 1 : 0);
         if (age % 10 == 0) { sound(center, Sound.BLOCK_BEACON_POWER_SELECT, 3f, (float) (0.5 + p)); plugin.wand().setCharge(player, (int) (p * 100)); }
+        if (age == castTicks / 2 && iAmText != null && iAmText.isValid()) iAmText.text(Component.text("ATOMIC", TextColor.color(0xE08CFF)).decorate(net.kyori.adventure.text.format.TextDecoration.BOLD));
         if (age == castTicks / 2) player.showTitle(Title.title(Component.text("ATOMIC", TextColor.color(0xC04CFF)), Component.empty(),
                 Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(1500), Duration.ofMillis(300))));
         if (age % 4 == 0) shake(center, 60, (float) (0.1 + p * 0.4), 4);
@@ -248,6 +299,8 @@ public final class AtomicRun extends SkillRun {
         drawRays(1, 1);
         drawColumn(colR, skyH, pulse);
         columnFx(colR, Math.min(skyH, 50));
+        helix(40);
+        affectOthers(1);
         if (phaseAge % 20 == 5) wave(center, ringR * 1.8, 16, 0.25f, Material.PURPLE_CONCRETE);
         if (phaseAge % 10 == 0) darken(center, 160, 20000);
         if (phaseAge % 5 == 0) shake(center, 60, 0.5f, 4);
@@ -278,6 +331,13 @@ public final class AtomicRun extends SkillRun {
         sound(center, Sound.ENTITY_GENERIC_EXPLODE, 5f, 0.5f);
         sound(center, Sound.ENTITY_WARDEN_SONIC_BOOM, 5f, 0.5f);
         sound(center, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 5f, 0.5f);
+        if (iAmText != null) scope.remove(iAmText);
+        if (hitPlayers()) for (Player o : others(center, damageR)) {
+            o.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 80, 0, false, false, false));
+            o.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 120, 0, false, false, false));
+            o.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 60, 3, false, false, false));
+            o.sendMessage(Component.text(player.getName() + " đã giải phóng I AM ATOMIC!", NamedTextColor.LIGHT_PURPLE));
+        }
         for (Player p : playersNear(center, 180)) {
             plugin.packetFx().shake(p, 1f, climaxTicks);
             plugin.packetFx().tint(p, TextColor.color(0xFFFFFF), 3, 0, 5, 25);
@@ -299,6 +359,9 @@ public final class AtomicRun extends SkillRun {
             double a = k * Util.TAU / pyramid.length + phaseAge * 0.03;
             Fx.updateBeam(pyramid[k], apex, center.clone().add(Math.cos(a) * baseR, 0, Math.sin(a) * baseR), 0.9f, 1);
         }
+        ringCrown.update(center.clone().add(0, skyH * 0.9, 0), Util.lerp(colR, beamMax * 1.6, e), phaseAge * 0.2, 0.25, phaseAge * 0.05, 0.4f, 1);
+        helix(60);
+        if (phaseAge % 5 == 0) for (Player o : others(center, damageR)) Fx.bolt(center.clone().add(0, 30, 0), o.getLocation().add(0, 1, 0), 10, 3.0, Color.fromRGB(230, 150, 255), Color.WHITE);
         if (phaseAge % 4 == 1 && phaseAge < 30) wave(center.clone().add(0, phaseAge * 1.2, 0), 9 + beamMax * e, 14, 0.35f, phaseAge % 8 == 1 ? Material.WHITE_CONCRETE : Material.MAGENTA_CONCRETE);
         world.spawnParticle(Particle.END_ROD, center.clone().add(0, 2, 0), 30, beamMax * .5, 6, beamMax * .5, 0.3, null, true);
         world.spawnParticle(Particle.EXPLOSION, center.clone().add(0, 1, 0), 4, baseR * .6, 1, baseR * .6, 0, null, true);
@@ -319,6 +382,7 @@ public final class AtomicRun extends SkillRun {
             Fx.updateBeam(pyramid[k], apex, base, (float) (0.9 * (1 - fade) + 0.02), 1);
         }
         drawOrbits(1 - fade);
+        ringCrown.update(center.clone().add(0, skyH * 0.9, 0), Math.max(0.1, beamMax * 1.6 * (1 - fade)), phaseAge * 0.2, 0.25, phaseAge * 0.05, (float) (0.4 * (1 - fade) + 0.02), 1);
         drawCircle(1 - fade * 0.5);
         drawRays(1 - fade * 0.3, 1 - fade);
         drawWeb(phaseAge);
