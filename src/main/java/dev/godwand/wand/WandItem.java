@@ -45,10 +45,10 @@ public final class WandItem {
         meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_UNBREAKABLE);
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
         pdc.set(keyWand, PersistentDataType.BYTE, (byte) 1);
-        pdc.set(keySkill, PersistentDataType.STRING, SkillId.SPATIAL_PATH.key());
+        pdc.set(keySkill, PersistentDataType.STRING, SkillId.values()[0].key());
         pdc.set(keyCharge, PersistentDataType.INTEGER, 0);
         item.setItemMeta(meta);
-        writeLore(item, SkillId.SPATIAL_PATH);
+        writeLore(item, SkillId.values()[0]);
         return item;
     }
 
@@ -58,10 +58,10 @@ public final class WandItem {
     }
 
     public SkillId skill(ItemStack item) {
-        if (!isWand(item)) return SkillId.SPATIAL_PATH;
+        if (!isWand(item)) return SkillId.values()[0];
         String s = item.getItemMeta().getPersistentDataContainer().get(keySkill, PersistentDataType.STRING);
         SkillId id = s == null ? null : SkillId.byKey(s);
-        return id == null ? SkillId.SPATIAL_PATH : id;
+        return id == null ? SkillId.values()[0] : id;
     }
 
     public SkillId skill(Player p) { return skill(p.getInventory().getItemInMainHand()); }

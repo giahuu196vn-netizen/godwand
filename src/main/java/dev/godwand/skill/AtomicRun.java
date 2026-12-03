@@ -56,6 +56,7 @@ public final class AtomicRun extends SkillRun {
     private final Location center;
     private final RingFx ringOuter, ringMid, ringInner, ringFar, ringCrown;
     private final TextDisplay iAmText;
+    private final org.bukkit.entity.ItemDisplay darkSword;
     private final boolean pull = b("pull-players", true);
     private final double pullR = d("pull-radius", 70);
     private final RingFx[] orbits = new RingFx[3];
@@ -80,6 +81,7 @@ public final class AtomicRun extends SkillRun {
         ringInner = new RingFx(scope, 16, 0.12f, white, flat);
         ringFar = new RingFx(scope, 40, 0.14f, cyan, flat);
         ringCrown = new RingFx(scope, 28, 0.4f, white, flat);
+        darkSword = Fx.item(scope, p.getLocation().add(0, 3, 0), new org.bukkit.inventory.ItemStack(Material.NETHERITE_SWORD), 0.1f, 2);
         iAmText = Fx.billboardText(scope, center.clone().add(0, 4.2, 0), "I AM", TextColor.color(0xF2CCFF), 6f);
         for (int k = 0; k < 6; k++) hex[k] = Fx.beam(scope, flat, flat.clone().add(0.1, 0, 0), 0.12f, k % 2 == 0 ? magenta : purple);
         gRays = new BlockDisplay[groundRays];
@@ -228,6 +230,13 @@ public final class AtomicRun extends SkillRun {
         }
     }
 
+    /** Thanh kiếm tối màu giơ cao trên đầu người chơi, phát sáng tím. */
+    private void drawSword(double grow, double glow) {
+        if (darkSword == null) return;
+        Fx.aimItem(darkSword, player.getLocation().add(0, 3.4 + Math.sin(age * 0.08) * 0.15, 0), new Vector(0, 1, 0), (float) (3.2 * grow + 0.1), 2);
+        if (age % 2 == 0) Fx.dustT(player.getLocation().add(0, 4.2, 0), Color.WHITE, Color.fromRGB(190, 90, 255), (float) (1.5 + glow), 3, 0.6);
+    }
+
     /** Xoắn ốc hạt quanh cột + chữ I AM bay lên theo tiến độ. */
     private void helix(double height) {
         for (int s = 0; s < 2; s++) for (int k = 0; k < 10; k++) {
@@ -276,6 +285,7 @@ public final class AtomicRun extends SkillRun {
         drawColumn(colR * Util.easeOut(p), h + 0.1, 0);
         columnFx(colR, Math.max(3, h));
         helix(Math.max(3, h * 0.6));
+        drawSword(Util.easeOut(p), 0.5);
         affectOthers(p);
         if (iAmText != null && iAmText.isValid()) iAmText.teleport(center.clone().add(0, 4.2 + p * 3, 0));
         if (age > 20 && age % 10 == 0) darken(center, 160, 14000 + (long) (p * 6000));
@@ -300,6 +310,7 @@ public final class AtomicRun extends SkillRun {
         drawColumn(colR, skyH, pulse);
         columnFx(colR, Math.min(skyH, 50));
         helix(40);
+        drawSword(1, 1);
         affectOthers(1);
         if (phaseAge % 20 == 5) wave(center, ringR * 1.8, 16, 0.25f, Material.PURPLE_CONCRETE);
         if (phaseAge % 10 == 0) darken(center, 160, 20000);
@@ -361,6 +372,7 @@ public final class AtomicRun extends SkillRun {
         }
         ringCrown.update(center.clone().add(0, skyH * 0.9, 0), Util.lerp(colR, beamMax * 1.6, e), phaseAge * 0.2, 0.25, phaseAge * 0.05, 0.4f, 1);
         helix(60);
+        drawSword(1, 2);
         if (phaseAge % 5 == 0) for (Player o : others(center, damageR)) Fx.bolt(center.clone().add(0, 30, 0), o.getLocation().add(0, 1, 0), 10, 3.0, Color.fromRGB(230, 150, 255), Color.WHITE);
         if (phaseAge % 4 == 1 && phaseAge < 30) wave(center.clone().add(0, phaseAge * 1.2, 0), 9 + beamMax * e, 14, 0.35f, phaseAge % 8 == 1 ? Material.WHITE_CONCRETE : Material.MAGENTA_CONCRETE);
         world.spawnParticle(Particle.END_ROD, center.clone().add(0, 2, 0), 30, beamMax * .5, 6, beamMax * .5, 0.3, null, true);
@@ -382,6 +394,7 @@ public final class AtomicRun extends SkillRun {
             Fx.updateBeam(pyramid[k], apex, base, (float) (0.9 * (1 - fade) + 0.02), 1);
         }
         drawOrbits(1 - fade);
+        drawSword(1 - fade, 1);
         ringCrown.update(center.clone().add(0, skyH * 0.9, 0), Math.max(0.1, beamMax * 1.6 * (1 - fade)), phaseAge * 0.2, 0.25, phaseAge * 0.05, (float) (0.4 * (1 - fade) + 0.02), 1);
         drawCircle(1 - fade * 0.5);
         drawRays(1 - fade * 0.3, 1 - fade);

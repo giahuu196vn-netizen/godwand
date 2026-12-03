@@ -9,72 +9,95 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
-import org.bukkit.block.Block;
-import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
-import org.joml.Quaternionf;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 /**
- * Hollow Purple (video 5519): quả cầu xanh (Lapse) và đỏ (Reversal) hai bên, hợp nhất thành quả cầu tím,
- * chuột phải để bắn "RELEASED!" - quả cầu tím xoá sạch mọi thứ trên đường bay.
+ * Hollow Purple (video 5597): quả cầu đỏ (chuột phải - đẩy văng) và xanh (chuột trái - hút). Dùng riêng từng quả,
+ * hoặc bấm cả hai liên tiếp (combo) để hợp nhất thành cầu tím "RELEASED!" xoá sạch đường bay.
  */
 public final class HollowPurpleRun extends SkillRun {
-    private enum Phase { CHARGE, MERGE, READY, FIRE, BOOM, WAIT }
+    private enum Phase { IDLE, MERGE, FIRE, BOOM, WAIT }
 
-    /** Quả cầu năng lượng: 3 khối xoay lệch + 2 vỏ kính. */
-    private final class Orb {
-        final BlockDisplay[] core = new BlockDisplay[3], shell = new BlockDisplay[2];
+    private static final class Shot { EnergyOrb orb; Location pos; Vector dir; boolean red; int age; }
 
-        Orb(Material m, Material glass, Location at) {
-            for (int k = 0; k < 3; k++) core[k] = Fx.bright(Fx.block(scope, at, Bukkit.createBlockData(m), 0.1f, 0.1f, 0.1f, new Quaternionf(), 1));
-            for (int k = 0; k < 2; k++) shell[k] = Fx.bright(Fx.block(scope, at, Bukkit.createBlockData(glass), 0.1f, 0.1f, 0.1f, new Quaternionf(), 1));
-        }
+    private final int readyMax = i("ready-max-ticks", 600), comboTicks = i("combo-ticks", 30), mergeTicks = i("merge-ticks", 25);
+    private final double radius = d("radius", 9), speed = d("speed", 1.8), range = d("range", 150), sep = d("orb-separation", 5);
+    private final double shotSpeed = d("shot-speed", 2.4), shotRange = d("shot-range", 80);
+    private final double damage = d("damage", 220), redDamage = d("red-damage", 90), blueDamage = d("blue-damage", 60);
+    private final int restoreDelay = i("restore-delay-ticks", 200);
 
-        void update(Location c, float size) {
-            float t = age * 0.11f;
-            for (int k = 0; k < 3; k++) Fx.cube(core[k], c, size * 0.62f, t * (1 + k * 0.4f) + k, t * 0.7f + k * 2, k * 1.1f - t * 0.5f, 2);
-            for (int k = 0; k < 2; k++) Fx.cube(shell[k], c, size * (1.0f + k * 0.28f), -t * 0.6f + k, t * 0.4f, t * 0.3f * (k + 1), 2);
-        }
-    }
-
-    private final int chargeTicks = i("charge-ticks", 50), mergeTicks = i("merge-ticks", 40), readyMax = i("ready-max-ticks", 200);
-    private final double radius = d("radius", 9), speed = d("speed", 1.8), range = d("range", 150), sep = d("orb-separation", 6);
-    private final double damage = d("damage", 220), restoreDelayD = d("restore-delay-ticks", 200);
-
-    private final Orb blue, red, purple;
-    private Phase phase = Phase.CHARGE;
+    private final EnergyOrb blue, red, purple;
+    private final List<Shot> shots = new ArrayList<>();
+    private boolean redUsed, blueUsed;
+    private int lastRed = -999, lastBlue = -999;
+    private Phase phase = Phase.IDLE;
     private int phaseAge;
     private Location pos;
     private Vector dir;
     private double travelled;
-    private int carved;
 
     public HollowPurpleRun(GodWandPlugin plugin, Player p) {
         super(plugin, p, SkillId.HOLLOW_PURPLE);
         Location at = anchor();
-        blue = new Orb(Material.LIGHT_BLUE_CONCRETE, Material.BLUE_STAINED_GLASS, at);
-        red = new Orb(Material.RED_CONCRETE, Material.RED_STAINED_GLASS, at);
-        purple = new Orb(Material.PURPLE_CONCRETE, Material.MAGENTA_STAINED_GLASS, at);
+        blue = new EnergyOrb(scope, Material.LIGHT_BLUE_CONCRETE, Material.BLUE_STAINED_GLASS, at);
+        red = new EnergyOrb(scope, Material.RED_CONCRETE, Material.RED_STAINED_GLASS, at);
+        purple = new EnergyOrb(scope, Material.PURPLE_CONCRETE, Material.MAGENTA_STAINED_GLASS, at);
         sound(at, Sound.BLOCK_BEACON_ACTIVATE, 3f, 0.6f);
+        p.sendActionBar(Component.text("Chuột phải: ĐỎ | Chuột trái: XANH | Cả hai liên tiếp: TÍM", NamedTextColor.LIGHT_PURPLE));
     }
 
-    private Location anchor() { return player.getEyeLocation().add(player.getEyeLocation().getDirection().multiply(7)).add(0, 0.5, 0); }
+    private Location anchor() { return player.getEyeLocation().add(player.getEyeLocation().getDirection().multiply(5)).add(0, 0.3, 0); }
 
     private Vector right() {
         double y = Math.toRadians(player.getLocation().getYaw());
         return new Vector(-Math.cos(y), 0, -Math.sin(y));
     }
 
-    @Override public boolean acceptsInput() { return phase == Phase.READY; }
+    @Override public boolean acceptsInput() { return phase == Phase.IDLE; }
 
     @Override
-    public void onUse() {
-        if (phase != Phase.READY) return;
-        launch();
+    public void onUse() {   // chuột phải = ĐỎ
+        if (phase != Phase.IDLE || redUsed) return;
+        redUsed = true; lastRed = age;
+        shoot(true);
+    }
+
+    @Override
+    public boolean onLeft() {   // chuột trái = XANH
+        if (phase != Phase.IDLE) return phase != Phase.WAIT;
+        if (blueUsed) return true;
+        blueUsed = true; lastBlue = age;
+        shoot(false);
+        return true;
+    }
+
+    private void shoot(boolean isRed) {
+        int other = isRed ? lastBlue : lastRed;
+        if (Math.abs(age - other) <= comboTicks && (isRed ? blueUsed : redUsed)) { combo(); return; }
+        Shot s = new Shot();
+        s.red = isRed;
+        s.pos = anchor().add(right().multiply(isRed ? sep : -sep));
+        s.dir = player.getEyeLocation().getDirection().normalize();
+        s.orb = isRed ? new EnergyOrb(scope, Material.RED_CONCRETE, Material.RED_STAINED_GLASS, s.pos)
+                : new EnergyOrb(scope, Material.LIGHT_BLUE_CONCRETE, Material.BLUE_STAINED_GLASS, s.pos);
+        shots.add(s);
+        sound(s.pos, isRed ? Sound.ENTITY_BLAZE_SHOOT : Sound.ENTITY_ILLUSIONER_CAST_SPELL, 3f, 0.7f);
+    }
+
+    private void combo() {
+        for (Shot s : shots) s.orb.remove();
+        shots.clear();
+        redUsed = blueUsed = true;
+        phase = Phase.MERGE; phaseAge = 0;
+        sound(anchor(), Sound.BLOCK_BEACON_POWER_SELECT, 3f, 1.4f);
     }
 
     @Override protected void onEnd(boolean cancelled) { finishTerrain(bl -> { }); }
@@ -83,67 +106,48 @@ public final class HollowPurpleRun extends SkillRun {
     protected boolean onTick() {
         phaseAge++;
         switch (phase) {
-            case CHARGE -> {
-                double p = Math.min(1, phaseAge / (double) chargeTicks), e = Util.easeOut(p);
+            case IDLE -> {
                 Location a = anchor();
                 Vector r = right();
-                float size = (float) (0.5 + 2.2 * e);
-                drawOrb(blue, a.clone().add(r.clone().multiply(-sep)).add(0, Math.sin(age * 0.2) * .3, 0), size, Color.fromRGB(80, 170, 255), Color.WHITE);
-                drawOrb(red, a.clone().add(r.clone().multiply(sep)).add(0, Math.cos(age * 0.2) * .3, 0), size, Color.fromRGB(255, 60, 60), Color.WHITE);
-                if (age % 8 == 0) sound(a, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 2f, (float) (0.6 + p));
-                if (phaseAge == chargeTicks / 2) player.showTitle(Title.title(Component.text("Lapse", TextColor.color(0x55AAFF)), Component.text("Reversal", TextColor.color(0xFF5555)),
-                        Title.Times.times(Duration.ofMillis(100), Duration.ofMillis(900), Duration.ofMillis(200))));
-                if (phaseAge >= chargeTicks) { phase = Phase.MERGE; phaseAge = 0; }
+                float size = (float) (2.2 + Math.sin(age * 0.2) * 0.15);
+                if (!blueUsed) drawOrb(blue, a.clone().add(r.clone().multiply(-sep)), size, Color.fromRGB(80, 170, 255), Color.WHITE);
+                if (!redUsed) drawOrb(red, a.clone().add(r.clone().multiply(sep)), size, Color.fromRGB(255, 60, 60), Color.WHITE);
+                if (blueUsed) blue.remove();
+                if (redUsed) red.remove();
+                moveShots();
+                if (age % 12 == 0) sound(a, Sound.BLOCK_AMETHYST_BLOCK_RESONATE, 2f, 0.8f);
+                if (age >= readyMax || (redUsed && blueUsed && shots.isEmpty())) { scope.clear(); phase = Phase.WAIT; phaseAge = 0; }
             }
             case MERGE -> {
                 double p = Math.min(1, phaseAge / (double) mergeTicks), e = Util.easeIn(p);
                 Location a = anchor();
                 Vector r = right();
-                float size = (float) (2.7 + 0.8 * e);
-                Location lb = a.clone().add(r.clone().multiply(-sep * (1 - e)));
-                Location lr = a.clone().add(r.clone().multiply(sep * (1 - e)));
-                drawOrb(blue, lb, size, Color.fromRGB(80, 170, 255), Color.WHITE);
-                drawOrb(red, lr, size, Color.fromRGB(255, 60, 60), Color.WHITE);
+                Location lb = a.clone().add(r.clone().multiply(-sep * (1 - e))), lr = a.clone().add(r.clone().multiply(sep * (1 - e)));
+                drawOrb(blue, lb, 2.6f, Color.fromRGB(80, 170, 255), Color.WHITE);
+                drawOrb(red, lr, 2.6f, Color.fromRGB(255, 60, 60), Color.WHITE);
                 Fx.bolt(lb, lr, 7, 1.2, Color.fromRGB(120, 200, 255), Color.fromRGB(255, 90, 90));
                 if (age % 3 == 0) shake(a, 40, (float) (0.2 + p * 0.5), 4);
                 if (phaseAge >= mergeTicks) {
-                    phase = Phase.READY; phaseAge = 0;
-                    removeOrb(blue); removeOrb(red);
-                    sound(a, Sound.ENTITY_GENERIC_EXPLODE, 3f, 0.7f);
-                    sound(a, Sound.ENTITY_LIGHTNING_BOLT_THUNDER, 3f, 0.6f);
-                    world.spawnParticle(Particle.END_ROD, a, 60, 2, 2, 2, 0.5, null, true);
+                    blue.remove(); red.remove();
+                    screenFlash(a, 60, 0xE0B0FF, 3, 3);
                     wave(player.getLocation(), 14, 14, 0.3f, Material.PURPLE_CONCRETE);
-                    player.sendActionBar(Component.text("Chuột phải: RELEASED!", NamedTextColor.LIGHT_PURPLE));
+                    launch();
                 }
             }
-            case READY -> {
-                Location a = anchor();
-                float size = (float) (4.5 + Math.sin(age * 0.4) * 0.4);
-                drawOrb(purple, a, size, Color.fromRGB(190, 90, 255), Color.WHITE);
-                lightning(a, 3.5);
-                if (age % 10 == 0) sound(a, Sound.BLOCK_BEACON_AMBIENT, 2.5f, 0.5f);
-                if (age % 4 == 0) shake(a, 40, 0.3f, 4);
-                if (phaseAge >= readyMax) launch();
-            }
-            case FIRE -> { return fly(); }
+            case FIRE -> { fly(); }
             case BOOM -> {
                 if (phaseAge == 1) boom();
                 if (phaseAge >= 20) { scope.clear(); phase = Phase.WAIT; phaseAge = 0; }
             }
-            case WAIT -> { return phaseAge >= restoreWait((int) restoreDelayD); }
+            case WAIT -> { return phaseAge >= restoreWait(restoreDelay); }
         }
         return false;
     }
 
-    private void drawOrb(Orb o, Location c, float size, Color c1, Color c2) {
-        o.update(c, size);
-        if (age % 2 == 0) for (Vector v : Util.sphere(36)) Fx.dustT(c.clone().add(v.clone().multiply(size * 0.72)), c1, c2, 1.5f, 1, 0.03);
+    private void drawOrb(EnergyOrb o, Location c, float size, Color c1, Color c2) {
+        o.update(c, size, age);
+        if (age % 2 == 0) for (Vector v : Util.sphere(pc(36))) Fx.dustT(c.clone().add(v.clone().multiply(size * 0.72)), c1, c2, 1.5f, 1, 0.03);
         if (age % 3 == 0) Fx.dustT(c, c2, c1, 2.6f, 3, size * 0.25);
-    }
-
-    private void removeOrb(Orb o) {
-        for (BlockDisplay d : o.core) scope.remove(d);
-        for (BlockDisplay d : o.shell) scope.remove(d);
     }
 
     private void lightning(Location c, double r) {
@@ -151,6 +155,40 @@ public final class HollowPurpleRun extends SkillRun {
         for (int k = 0; k < 2; k++) {
             Vector v = Util.sphere(40).get((int) (Util.rnd() * 40)).clone();
             Fx.bolt(c, c.clone().add(v.multiply(r + Util.rnd() * 3)), 6, 1.5, Color.fromRGB(230, 170, 255), Color.WHITE);
+        }
+    }
+
+    private void moveShots() {
+        for (Iterator<Shot> it = shots.iterator(); it.hasNext(); ) {
+            Shot s = it.next();
+            s.age++;
+            s.pos.add(s.dir.clone().multiply(shotSpeed));
+            s.orb.update(s.pos, 2.2f, age);
+            Fx.dustT(s.pos, s.red ? Color.fromRGB(255, 80, 60) : Color.fromRGB(90, 180, 255), Color.WHITE, 1.8f, pc(5), 0.4);
+            boolean hit = s.age * shotSpeed > shotRange || !s.pos.getBlock().isPassable();
+            if (!hit) for (Entity e : world.getNearbyEntities(s.pos, 1.6, 1.6, 1.6))
+                if (e instanceof LivingEntity && !e.equals(player) && !(e instanceof org.bukkit.entity.ArmorStand) && (!(e instanceof Player) || hitPlayers())) { hit = true; break; }
+            if (!hit) continue;
+            it.remove();
+            s.orb.remove();
+            Location c = s.pos.clone();
+            if (s.red) {      // đỏ: đẩy văng
+                damageArea(c, 12, redDamage, 3.2, true);
+                wave(c, 12, 12, 0.35f, Material.RED_CONCRETE);
+                world.spawnParticle(Particle.EXPLOSION, c, 4, 2, 2, 2, 0, null, true);
+                if (chunksLoaded(c, 4)) terrain.carve(sphereSolid(c, 3.5, 0.9), null);
+                sound(c, Sound.ENTITY_GENERIC_EXPLODE, 3f, 0.8f);
+            } else {          // xanh: hút
+                for (Entity e : world.getNearbyEntities(c, 16, 16, 16))
+                    if (e instanceof LivingEntity le && !e.equals(player) && !(e instanceof org.bukkit.entity.ArmorStand) && (!(e instanceof Player) || hitPlayers())) {
+                        le.setVelocity(c.toVector().subtract(le.getLocation().toVector()).normalize().multiply(1.4));
+                        le.damage(dm(blueDamage), player);
+                    }
+                wave(c, 16, 14, 0.3f, Material.LIGHT_BLUE_CONCRETE);
+                world.spawnParticle(Particle.REVERSE_PORTAL, c, pc(80), 3, 3, 3, 0.4, null, true);
+                sound(c, Sound.ENTITY_ENDERMAN_TELEPORT, 3f, 0.5f);
+            }
+            shake(c, 40, 0.4f, 8);
         }
     }
 
@@ -166,19 +204,17 @@ public final class HollowPurpleRun extends SkillRun {
         shake(pos, 80, 0.9f, 20);
     }
 
-    /** @return true khi phải dừng ngay. */
-    private boolean fly() {
+    private void fly() {
         pos.add(dir.clone().multiply(speed));
         travelled += speed;
         if (pos.getY() < world.getMinHeight() + 2 || pos.getY() > world.getMaxHeight() - 2 || travelled > range || !chunksLoaded(pos, radius + 2)) {
             phase = Phase.BOOM; phaseAge = 0;
-            return false;
+            return;
         }
         drawOrb(purple, pos, (float) (radius * 1.5), Color.fromRGB(190, 90, 255), Color.WHITE);
         lightning(pos, radius);
-        List<Block> blocks = sphereSolid(pos, radius, 1.0);
+        var blocks = sphereSolid(pos, radius, 1.0);
         if (!blocks.isEmpty()) {
-            carved += blocks.size();
             Location c = pos.clone();
             terrain.carve(blocks, rem -> {
                 if (Util.rnd() < 0.015) swarm.debris(rem.block().getLocation().add(.5, .5, .5), rem.data(),
@@ -186,9 +222,8 @@ public final class HollowPurpleRun extends SkillRun {
             });
         }
         if (phaseAge % 3 == 0) damageArea(pos, radius + 3, damage, 3.0, true);
-        world.spawnParticle(Particle.END_ROD, pos, 12, radius * .5, radius * .5, radius * .5, 0.15, null, true);
+        world.spawnParticle(Particle.END_ROD, pos, pc(12), radius * .5, radius * .5, radius * .5, 0.15, null, true);
         if (phaseAge % 8 == 0) { sound(pos, Sound.BLOCK_BEACON_AMBIENT, 3f, 0.5f); shake(pos, 60, 0.6f, 6); }
-        return false;
     }
 
     private void boom() {
@@ -197,7 +232,6 @@ public final class HollowPurpleRun extends SkillRun {
         wave(c, radius * 3, 24, 0.9f, Material.WHITE_CONCRETE);
         wave(c, radius * 2, 20, 0.6f, Material.PURPLE_CONCRETE);
         world.spawnParticle(Particle.EXPLOSION_EMITTER, c, 3, radius * .4, radius * .4, radius * .4, 0, null, true);
-        world.spawnParticle(Particle.END_ROD, c, 120, radius, radius, radius, 0.8, null, true);
         sound(c, Sound.ENTITY_GENERIC_EXPLODE, 5f, 0.5f);
         shake(c, 100, 1f, 16);
     }

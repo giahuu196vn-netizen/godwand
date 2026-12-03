@@ -23,8 +23,9 @@ import java.util.*;
  * end() luôn được gọi đúng 1 lần (kể cả khi người chơi thoát/chết/đổi world/plugin tắt) và dọn mọi Display.
  */
 public abstract sealed class SkillRun
-        permits SpatialPathRun, StoneCannonRun, EarthDrillRun, SingularityRun, SupernovaRun, AtomicRun, RestoreRun,
-                SwordRainRun, BlockWingsRun, SilentGateRun, HollowPurpleRun {
+        permits AtomicRun, StoneCannonRun, RestoreRun, SwordRainRun, BlockWingsRun, HollowPurpleRun,
+                BabylonRun, SwordPillarsRun, ShadowDomainRun, FugaRun, BlockThrowRun, HeavenlyRun,
+                ChronoStasisRun, ThirteenthHourRun {
 
     protected final GodWandPlugin plugin;
     protected final Player player;
@@ -48,7 +49,7 @@ public abstract sealed class SkillRun
         this.cfg = s != null ? s : plugin.getConfig().createSection(skill.configPath());
         this.scope = new Scope(plugin.settings().maxDisplaysPerRun(), plugin.settings().maxDisplaysTotal());
         this.swarm = new Swarm(world, scope);
-        this.terrain = new TerrainEditor(plugin, player, !cfg.getBoolean("terrain-damage", true));
+        this.terrain = new TerrainEditor(plugin, player, !(cfg.getBoolean("terrain-damage", true) && plugin.getConfig().getBoolean("settings.allow-block-damage", true)));
     }
 
     public final SkillId id() { return skill; }
@@ -67,8 +68,10 @@ public abstract sealed class SkillRun
     /** Kỹ năng đang chờ người chơi bấm chuột phải thêm lần nữa (thả sạc, nổ sớm...). */
     public boolean acceptsInput() { return false; }
     public void onUse() { }
-    /** Bật/tắt bằng chuột phải (Spatial Path). */
+    /** Bật/tắt bằng chuột phải (Block Wings). */
     public boolean toggles() { return false; }
+    /** Chuột trái khi acceptsInput(): trả true nếu kỹ năng tự xử lý (không bị huỷ). */
+    public boolean onLeft() { return false; }
     /** Người chơi yêu cầu dừng (chuột trái / chuột phải với skill toggle). */
     public void stop() { end(true); }
 
@@ -111,12 +114,30 @@ public abstract sealed class SkillRun
 
     /** Sau khi kết thúc: khôi phục hoặc quên snapshot theo cấu hình. */
     protected void finishTerrain(java.util.function.Consumer<Block> fx) {
-        if (b("auto-restore", false)) terrain.restoreAll(fx);                           // tự khôi phục (tuỳ chọn)
+        if (b("auto-restore", false) || restoreSeconds() > 0) terrain.restoreAll(fx);                           // tự khôi phục (tuỳ chọn)
         else plugin.history().absorb(player.getUniqueId(), world, terrain.drain());     // mặc định: chờ chiêu Restoration
     }
 
     /** Số tick chờ trước khi kết thúc: chỉ chờ khi bật auto-restore. */
-    protected int restoreWait(int delay) { return b("auto-restore", false) ? delay : 0; }
+    protected int restoreWait(int delay) {
+        if (restoreSeconds() > 0) return restoreSeconds() * 20;
+        return b("auto-restore", false) ? delay : 0;
+    }
+
+    /** settings.restore-terrain-after-seconds (0 = chỉ khôi phục bằng chiêu Restoration). */
+    protected int restoreSeconds() { return plugin.getConfig().getInt("settings.restore-terrain-after-seconds", 0); }
+
+    /** Hệ số giảm tải khi bật settings.performance-mode (0.5) hoặc 1.0. */
+    protected double perf() { return plugin.getConfig().getBoolean("settings.performance-mode", false) ? 0.5 : 1.0; }
+    protected int pc(int n) { return Math.max(1, (int) Math.round(n * perf())); }
+    /** Cho phép hiệu ứng chớp/đổi màu toàn màn hình? (tắt bằng settings.screen-flash hoặc performance-mode). */
+    protected boolean flashOk() { return plugin.getConfig().getBoolean("settings.screen-flash", true) && perf() >= 1.0; }
+
+
+    protected void screenFlash(Location c, double r, int rgb, int level, int stay) {
+        if (!flashOk()) return;
+        for (Player p : playersNear(c, r)) plugin.packetFx().tint(p, net.kyori.adventure.text.format.TextColor.color(rgb), level, 0, stay, stay * 2);
+    }
 
     protected double dm(double v) { return v * plugin.settings().damageMultiplier(); }
 

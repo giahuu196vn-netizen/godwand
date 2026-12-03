@@ -56,7 +56,7 @@ public final class WandListener implements Listener {
         SkillRun run = plugin.skills().get(p);
         if (left) {
             if (plugin.wheel().isOpen(p)) plugin.wheel().cancel(p);
-            else if (run != null) run.stop();
+            else if (run != null) { if (!(run.acceptsInput() && run.onLeft())) run.stop(); }
             return;
         }
         if (plugin.wheel().isOpen(p)) { plugin.wheel().confirm(p); return; }

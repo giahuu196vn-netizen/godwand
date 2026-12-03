@@ -33,7 +33,7 @@ public final class BlockWingsRun extends SkillRun {
     private int dashReady;
 
     public BlockWingsRun(GodWandPlugin plugin, Player p) {
-        super(plugin, p, SkillId.BLOCK_WINGS);
+        super(plugin, p, SkillId.BLOCK_WINGS_FLIGHT);
         List<BlockData> list = new ArrayList<>();
         List<String> names = cfg.getStringList("blocks");
         if (names.isEmpty()) names = List.of("GRASS_BLOCK", "DIRT", "OAK_LEAVES", "COARSE_DIRT", "MOSS_BLOCK", "SPRUCE_LEAVES", "PODZOL", "DIRT");

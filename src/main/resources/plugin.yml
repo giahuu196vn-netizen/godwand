@@ -2,7 +2,7 @@ name: GodWand
 version: '${version}'
 main: dev.godwand.GodWandPlugin
 api-version: '26.2'
-description: God Wand - Spatial Path, Stone Cannon, Earth Drill, Singularity, Supernova, I am Atomic
+description: God Wand - 12 chiêu (kiếm vàng, cột kiếm, Fuga, I am Atomic, cánh khối, Heavenly Judgment, Chrono...) + Hollow Purple + Restoration
 author: GodWand
 softdepend: [packetevents, WorldGuard]
 commands:

@@ -74,9 +74,8 @@ public final class SelfTest {
 
         SkillRun run = plugin.skills().get(player);
         if (run != null) {
-            if (current == SkillId.SPATIAL_PATH) {
-                if (t < 100) player.teleport(player.getLocation().add(player.getLocation().getDirection().setY(0).normalize().multiply(0.45)));
-                else if (t == 100) run.stop();
+            if (current == SkillId.BLOCK_WINGS_FLIGHT) {
+                if (t == 100) run.stop();
             } else if (run.id() != SkillId.TERRA_RESTORE && run.acceptsInput() && run.age() >= (current == SkillId.STONE_CANNON ? 110 : 60)) {
                 run.onUse();
             }
